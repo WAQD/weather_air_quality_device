@@ -121,6 +121,7 @@ func (o *OpenMeteo) fetchForecast() (*forecastResponse, error) {
 			"precipitation,cloudcover,weathercode,pressure_msl,surface_pressure,"+
 			"windspeed_10m,winddirection_10m,is_day,uv_index,wind_gusts_10m,"+
 			"apparent_temperature"+
+			"&forecast_days=7"+
 			"&windspeed_unit=ms&timezone=auto",
 		o.Latitude, o.Longitude)
 

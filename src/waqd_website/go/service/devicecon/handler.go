@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -253,18 +254,27 @@ func (handler *Handler) userStreamWebSocket(c *echo.Context) error {
 			if device := handler.manager.GetDevice(deviceID); device != nil {
 				// Forward hours and sensor_type from the user request.
 				// The device reads message["hours"] and message["sensor_type"]
-				// as top-level fields, so they must not be nested in "data".
+				// as top-level fields: hours must be a JSON number (the device
+				// does int(message["hours"])) and sensor_type must be an
+				// unquoted string. Decode both properly instead of forwarding
+				// the raw JSON, which would keep quotes / string types.
 				var fields map[string]json.RawMessage
 				json.Unmarshal(messageBytes, &fields)
 				historyRequest := Message{
 					Type:      "sensor_history_request",
 					Timestamp: util.NowTimestamp(),
 				}
-				if hours, ok := fields["hours"]; ok {
-					historyRequest.Hours = hours
+				if hoursRaw, ok := fields["hours"]; ok {
+					var hours int
+					if json.Unmarshal(hoursRaw, &hours) == nil {
+						historyRequest.Hours = json.RawMessage(strconv.Itoa(hours))
+					}
 				}
-				if sensorType, ok := fields["sensor_type"]; ok {
-					historyRequest.SensorType = string(sensorType)
+				if sensorTypeRaw, ok := fields["sensor_type"]; ok {
+					var sensorType string
+					if json.Unmarshal(sensorTypeRaw, &sensorType) == nil {
+						historyRequest.SensorType = sensorType
+					}
 				}
 				historyBytes, _ := json.Marshal(historyRequest)
 				device.Send(historyBytes)

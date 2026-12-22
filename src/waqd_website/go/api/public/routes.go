@@ -365,6 +365,23 @@ func (r *Routes) getWidgetWeather(c *echo.Context) error {
 	current := payload.CurrentWeather
 	forecast := payload.Forecast
 
+	// If today's forecast entry is missing (e.g. the provider returned an
+	// empty or short daily list near midnight), synthesize it from the
+	// current weather so the day alignment stays correct: forecast[0] must
+	// always be today, forecast[1..3] the next days.
+	if len(forecast) == 0 && current != nil {
+		today := weather.DailyWeather{
+			Weather:                *current,
+			TempMin:                current.Temp,
+			TempMax:                current.Temp,
+			TempNightMin:           current.Temp,
+			TempNightMax:           current.Temp,
+			ApparentTemperatureMin: current.ApparentTemperature,
+			ApparentTemperatureMax: current.ApparentTemperature,
+		}
+		forecast = []weather.DailyWeather{today}
+	}
+
 	response := newWidgetWeatherResponse()
 
 	if current != nil {
