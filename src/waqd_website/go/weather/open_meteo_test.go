@@ -64,7 +64,7 @@ func minimalForecastJSON() string {
 			"apparent_temperature": 23.0
 		},
 		"daily": {
-			"time": ["2024-06-15T00:00", "2024-06-16T00:00"],
+			"time": ["2024-06-15", "2024-06-16"],
 			"weathercode": [1, 61],
 			"temperature_2m_max": [25.0, 20.0],
 			"temperature_2m_min": [15.0, 12.0],
