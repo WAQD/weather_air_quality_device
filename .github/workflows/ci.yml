@@ -11,7 +11,6 @@ on:
       - "**"
       - "!/*.md"
       - "!/doc/**"
-      - "!/script/**"
       - "!/LICENSE"
       - "!/TODO"
       - ".github/workflows/ci.yml"
@@ -23,38 +22,85 @@ on:
       - "**"
       - "!/*.md"
       - "!/doc/**"
-      - "!/script/**"
       - "!/LICENSE"
       - "!/TODO"
       - ".github/workflows/ci.yml"
   workflow_dispatch:
+    inputs:
+      build_website_image:
+        description: "Force-build the website image (for changes such as assets)"
+        type: boolean
+        required: false
+        default: false
 
 jobs:
-  # Only the pre-baked test image is conditional on changed files.
-  changes:
+  # Identify the jobs affected by this change. Website assets are deliberately
+  # excluded from website_image; use the workflow_dispatch override when needed.
+  detect-changes:
     runs-on: ubuntu-latest
     outputs:
-      test_image: ${{ steps.filter.outputs.test_image }}
+      website_ui: ${{ steps.filter.outputs.website_ui }}
+      website_image: ${{ steps.filter.outputs.website_image }}
+      python_tests: ${{ steps.filter.outputs.python_tests }}
+      installer_tests: ${{ steps.filter.outputs.installer_tests }}
+      python_test_image: ${{ steps.filter.outputs.python_test_image }}
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      - name: Detect Docker image changes
+      - name: Detect affected jobs
         id: filter
         uses: dorny/paths-filter@v3
         with:
           filters: |
-            test_image:
+            website_ui:
+              - "src/waqd_website/ui/**"
+              - ".github/workflows/ci.yml"
+            website_image:
+              - "src/waqd_website/ui/**"
+              - "src/waqd_website/go/**"
+              - "src/waqd_website/Dockerfile.go"
+              - ".github/workflows/ci.yml"
+            python_tests:
+              - "src/waqd/**"
+              - "src/waqd_station/**"
+              - "src/waqd_assets/**"
+              - "test/basics/**"
+              - "test/waqd_station/components/**"
+              - "test/mock/**"
+              - "test/testdata/**"
+              - "test/conftest.py"
+              - "config/**"
+              - "pyproject.toml"
+              - "pdm.lock"
+              - ".github/workflows/ci.yml"
+            installer_tests:
+              - "src/waqd_installer/**"
+              - "test/waqd_station/test_installer.py"
+              - "test/waqd_station/Dockerfile.test"
+              - "script/installer/**"
+              - "pyproject.toml"
+              - "pdm.lock"
+              - ".github/workflows/ci.yml"
+            python_test_image:
               - "test/Dockerfile.python"
 
   # Stage 1: Build and push the pre-baked Python test image when its
   # Dockerfile changed (or on manual dispatch). Runs before the test jobs so
   # test-python can rely on the image being current.
   build-test-image:
-    needs: changes
+    needs: detect-changes
     if: >-
-      needs.changes.outputs.test_image == 'true' ||
-      github.event_name == 'workflow_dispatch'
+      always() && (
+        needs.detect-changes.outputs.python_test_image == 'true' ||
+        github.event_name == 'workflow_dispatch' ||
+        startsWith(github.ref, 'refs/tags/')
+      )
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -77,10 +123,13 @@ jobs:
 
   # Stage 2: Tests run in parallel once the test image is ready.
   test-node:
-    needs: build-test-image
-    # Proceed even when the image build was skipped (no Dockerfile change);
-    # only block when it actually failed.
-    if: always() && needs.build-test-image.result != 'failure'
+    needs: [detect-changes, build-test-image]
+    if: >-
+      always() &&
+      needs.build-test-image.result != 'failure' &&
+      (needs.detect-changes.outputs.website_ui == 'true' ||
+       github.event_name == 'workflow_dispatch' ||
+       startsWith(github.ref, 'refs/tags/'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -102,8 +151,13 @@ jobs:
         run: npm run test:unit
 
   test-python:
-    needs: build-test-image
-    if: always() && needs.build-test-image.result != 'failure'
+    needs: [detect-changes, build-test-image]
+    if: >-
+      always() &&
+      needs.build-test-image.result != 'failure' &&
+      (needs.detect-changes.outputs.python_tests == 'true' ||
+       github.event_name == 'workflow_dispatch' ||
+       startsWith(github.ref, 'refs/tags/'))
     runs-on: ubuntu-latest
     # Pre-baked image with python 3.14 + xvfb + vlc + libvlc-dev + pdm
     # (test/Dockerfile.python) — avoids the slow apt-get install per run.
@@ -140,6 +194,12 @@ jobs:
   # manipulate LXDE autostart files, unattended-upgrades configs, and pipx
   # paths, and shell out via `sudo` — they must not touch the runner host.
   test-installer:
+    needs: detect-changes
+    if: >-
+      always() &&
+      (needs.detect-changes.outputs.installer_tests == 'true' ||
+       github.event_name == 'workflow_dispatch' ||
+       startsWith(github.ref, 'refs/tags/'))
     runs-on: [self-hosted, Linux, x64]
     steps:
       - name: Checkout repository
@@ -191,7 +251,14 @@ jobs:
   build-website-image:
     # Runs in parallel with the tests: the image build compiles the frontend
     # and Go server itself (Dockerfile.go), so it validates its own sources.
-    # The test jobs still gate whether the image gets pushed to Docker Hub.
+    # Assets are intentionally not an automatic trigger; use the manual input.
+    needs: detect-changes
+    if: >-
+      always() &&
+      ((github.event_name == 'workflow_dispatch' && inputs.build_website_image) ||
+       startsWith(github.ref, 'refs/tags/') ||
+       (needs.detect-changes.result == 'success' &&
+        needs.detect-changes.outputs.website_image == 'true'))
     runs-on: ubuntu-latest
     outputs:
       version_comment: ${{ steps.set_tag.outputs.version_comment }}
