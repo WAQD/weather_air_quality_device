@@ -55,7 +55,7 @@
             </select>
           </div>
           <span class="whitespace-nowrap text-sm opacity-80 sm:ml-auto">{{ timeLabel
-          }}</span>
+            }}</span>
         </div>
       </div>
 
@@ -215,10 +215,12 @@ const tickLabelStyle = legendLabelStyle
 // Open-Meteo's public map-data endpoint. The data is hosted on S3 with
 // proper CORS headers (Access-Control-Allow-Origin: *).
 const DATA_BASE_URL = 'https://openmeteo.s3.amazonaws.com/data_spatial'
-// Model names must match the S3 bucket layout: the plain `dwd_icon` domain was
-// removed upstream (its requests now 404), so use the concrete regional/global
-// domains that still exist there.
-const WEATHER_MODEL = 'dwd_icon_eu_native'
+// The model name must be known BOTH to @openmeteo/weather-map-layer (it throws
+// "Invalid domain" for unknown values) and present in Open-Meteo's S3 bucket.
+// The ICON family (`dwd_icon`, `dwd_icon_eu`) was removed from the bucket, and
+// the bucket's `_native` names are rejected by the library, so use ECMWF IFS —
+// the library's own default domain, verified live on S3 with CORS `*`.
+const WEATHER_MODEL = 'ecmwf_ifs'
 
 // Default view is deliberately wide (roughly country/region scale) so the
 // surrounding weather patterns are visible, not just the local area.
