@@ -4,10 +4,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 )
 
 type OpenTopo struct {
 	client *http.Client
+}
+
+// NewOpenTopo creates an OpenTopo client with a 5s timeout.
+func NewOpenTopo() *OpenTopo {
+	return &OpenTopo{
+		client: &http.Client{Timeout: 5 * time.Second},
+	}
 }
 
 type openTopoResponse struct {

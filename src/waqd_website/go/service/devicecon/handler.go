@@ -243,15 +243,18 @@ func (handler *Handler) userStreamWebSocket(c *echo.Context) error {
 
 		case "request_sensor_history":
 			if device := handler.manager.GetDevice(deviceID); device != nil {
+				// Forward hours and sensor_type from the user request.
+				var fields map[string]json.RawMessage
+				json.Unmarshal(messageBytes, &fields)
 				historyRequest := Message{
 					Type:      "sensor_history_request",
 					Timestamp: util.NowTimestamp(),
 				}
-				// Forward hours and sensor_type from the user request.
-				var fields map[string]json.RawMessage
-				json.Unmarshal(messageBytes, &fields)
 				if hours, ok := fields["hours"]; ok {
 					historyRequest.Data = hours
+				}
+				if sensorType, ok := fields["sensor_type"]; ok {
+					historyRequest.SensorType = string(sensorType)
 				}
 				historyBytes, _ := json.Marshal(historyRequest)
 				device.Send(historyBytes)

@@ -37,6 +37,8 @@ type Message struct {
 	Owners    []OwnerInfo     `json:"owners,omitempty"`
 	Status    string          `json:"status,omitempty"`
 	DeviceID  string          `json:"device_id,omitempty"`
+	// SensorType carries the requested sensor type for sensor_history_request.
+	SensorType string `json:"sensor_type,omitempty"`
 }
 
 // OwnerInfo describes a device owner sent to the device.

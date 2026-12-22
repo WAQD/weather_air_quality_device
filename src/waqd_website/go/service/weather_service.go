@@ -297,7 +297,7 @@ func (s *WeatherService) ResolveFullLocation(latitude, longitude float64) (*weat
 		return nil, err
 	}
 
-	topo := &weather.OpenTopo{}
+	topo := weather.NewOpenTopo()
 	altitude, err := topo.GetAltitude(latitude, longitude)
 	if err == nil && altitude != nil {
 		loc.Altitude = *altitude

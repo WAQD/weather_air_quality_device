@@ -95,6 +95,15 @@ type widgetWeatherResponse struct {
 	Forecast3Days          []widgetForecastDay `json:"forecast_3_days"`
 }
 
+// newWidgetWeatherResponse builds the response with an empty (non-nil)
+// forecast list: the Android widget parses forecast_3_days as a JSON array,
+// and a nil slice would serialize to null and crash it.
+func newWidgetWeatherResponse() widgetWeatherResponse {
+	return widgetWeatherResponse{
+		Forecast3Days: []widgetForecastDay{},
+	}
+}
+
 type widgetLocation struct {
 	Name      string  `json:"name"`
 	Latitude  float64 `json:"latitude"`
@@ -103,6 +112,15 @@ type widgetLocation struct {
 
 type widgetLocationsResponse struct {
 	Locations []widgetLocation `json:"locations"`
+}
+
+// newWidgetLocationsResponse builds the response with an empty (non-nil)
+// location list: the Android widget parses locations as a JSON array, and a
+// nil slice would serialize to null and crash it.
+func newWidgetLocationsResponse() widgetLocationsResponse {
+	return widgetLocationsResponse{
+		Locations: []widgetLocation{},
+	}
 }
 
 // --- handlers ---
@@ -289,16 +307,16 @@ func (r *Routes) getWidgetLocations(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
 
-	widgetLocations := make([]widgetLocation, len(locations))
-	for i, loc := range locations {
-		widgetLocations[i] = widgetLocation{
+	response := newWidgetLocationsResponse()
+	for _, loc := range locations {
+		response.Locations = append(response.Locations, widgetLocation{
 			Name:      loc.Name,
 			Latitude:  loc.Latitude,
 			Longitude: loc.Longitude,
-		}
+		})
 	}
 
-	return c.JSON(http.StatusOK, widgetLocationsResponse{Locations: widgetLocations})
+	return c.JSON(http.StatusOK, response)
 }
 
 func (r *Routes) getWidgetWeather(c *echo.Context) error {
@@ -344,9 +362,7 @@ func (r *Routes) getWidgetWeather(c *echo.Context) error {
 	current := payload.CurrentWeather
 	forecast := payload.Forecast
 
-	response := widgetWeatherResponse{
-		WidgetStyle: "forecast",
-	}
+	response := newWidgetWeatherResponse()
 
 	if current != nil {
 		response.Temp = int(current.Temp)
