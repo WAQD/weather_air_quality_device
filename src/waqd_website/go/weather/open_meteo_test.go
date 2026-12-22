@@ -338,8 +338,10 @@ func TestParseISOTime(t *testing.T) {
 		{"2024-06-15T12:00", false},
 		{"2024-06-15T05:30", false},
 		{"2024-12-21T23:59", false},
+		// Daily times are date-only with timezone=auto.
+		{"2026-12-22", false},
+		{"2024-06-15", false},
 		{"not-a-time", true},
-		{"2024-06-15", true},
 		{"", true},
 	}
 

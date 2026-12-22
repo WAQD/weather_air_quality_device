@@ -28,10 +28,20 @@ func NewOpenMeteo(longitude, latitude float64, model string) *OpenMeteo {
 	}
 }
 
-// parseISOTime parses an Open-Meteo ISO timestamp (e.g. "2024-06-15T12:00").
-// Open-Meteo with timezone=auto returns naive local wall-clock times.
+// parseISOTime parses an Open-Meteo ISO timestamp. Open-Meteo with
+// timezone=auto returns naive local wall-clock times, but the format
+// varies by block: daily times are date-only ("2026-12-22"), current and
+// hourly times include a time component ("2026-12-22T21:30").
 func parseISOTime(s string) (time.Time, error) {
-	return time.Parse("2006-01-02T15:04", s)
+	for _, layout := range []string{
+		"2006-01-02T15:04",
+		"2006-01-02",
+	} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("cannot parse ISO time %q", s)
 }
 
 // locationLocalNow returns the current time in the location's local wall clock,
