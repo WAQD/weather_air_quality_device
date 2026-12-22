@@ -13,6 +13,9 @@ COPY src/waqd_assets ./src/waqd_assets
 COPY src/waqd_website/ui/package*.json ./src/waqd_website/ui/
 RUN cd src/waqd_website/ui && npm ci
 COPY src/waqd_website/ui/ ./src/waqd_website/ui/
+# VCS_REF stamps the frontend version string (vite.config.ts); without it the
+# build falls back to "unknown" because the Docker context has no .git.
+ARG VCS_REF
 RUN cd src/waqd_website/ui && npm run build
 
 # Stage 2: Build the Go server
