@@ -136,8 +136,11 @@ jobs:
             pdm-${{ runner.os }}-
 
       - name: Install dependencies
+        # --no-build-isolation: adafruit-blinka's build-system.requires is
+        # broken (setuptools_scm expects vcs_versioning); all other packages
+        # in the lockfile have wheels and don't need isolation anyway.
         run: |
-          pdm install --frozen-lockfile -G test -G waqd
+          pdm install --frozen-lockfile -G test -G waqd --no-build-isolation
 
       - name: Run Python tests
         run: xvfb-run -a env PYTHONPATH=src pdm run pytest test/basics test/waqd_station/components -m "not hardware and not integration" -q --timeout=60
