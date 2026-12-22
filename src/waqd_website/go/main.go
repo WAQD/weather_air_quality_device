@@ -153,7 +153,7 @@ func main() {
 
 	mount_routes(server, db, weatherService, userStore, weatherStore, deviceStore, deviceRegStore, emailSender, authenticator, deviceManager)
 
-	error := server.Start("127.0.0.1:" + strconv.Itoa(port))
+	error := server.Start("0.0.0.0:" + strconv.Itoa(port))
 	if error != nil {
 		fmt.Println(error.Error())
 	}
