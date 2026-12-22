@@ -24,6 +24,7 @@ import (
 	weatherapi "waqd/waqd-website-go/api/weather"
 	"waqd/waqd-website-go/auth"
 	"waqd/waqd-website-go/database"
+	"waqd/waqd-website-go/i18n"
 	"waqd/waqd-website-go/mail"
 	"waqd/waqd-website-go/ratelimit"
 	"waqd/waqd-website-go/service"
@@ -183,8 +184,24 @@ func mount_routes(server *echo.Echo, db *sqlx.DB, weatherService *service.Weathe
 	// API routes
 	apiGroup := server.Group("/api")
 
+	// Frontend dist location: next to the executable by default (container
+	// layout), overridable via WAQD_FRONTEND_DIR for development where the
+	// binary runs from the source tree.
+	frontend_dist_dir := os.Getenv("WAQD_FRONTEND_DIR")
+	if frontend_dist_dir == "" {
+		execPath, execErr := os.Executable()
+		if execErr != nil {
+			frontend_dist_dir = pathfs.Join(get_current_path(), "../ui/dist")
+		} else {
+			frontend_dist_dir = pathfs.Join(pathfs.Dir(execPath), "ui/dist")
+		}
+	}
+
 	// Public routes (auth, signup, widget)
 	publicRoutes := public.NewRoutes(userStore, weatherStore, emailSender, authenticator)
+	// Locale files for translations live in the frontend dist static dir
+	// (copied from waqd_assets/locales at build time).
+	publicRoutes.SetTranslator(i18n.NewTranslation(pathfs.Join(frontend_dist_dir, "static", "locales")))
 	publicGroup := apiGroup.Group("/public")
 	publicRoutes.Register(publicGroup)
 	widgetGroup := apiGroup.Group("/public/widget")
@@ -217,18 +234,6 @@ func mount_routes(server *echo.Echo, db *sqlx.DB, weatherService *service.Weathe
 	deviceConHandler := devicecon.NewHandler(deviceManager, deviceStore, userStore, authenticator)
 	deviceConHandler.Register(server)
 
-	// Frontend dist location: next to the executable by default (container
-	// layout), overridable via WAQD_FRONTEND_DIR for development where the
-	// binary runs from the source tree.
-	frontend_dist_dir := os.Getenv("WAQD_FRONTEND_DIR")
-	if frontend_dist_dir == "" {
-		execPath, execErr := os.Executable()
-		if execErr != nil {
-			frontend_dist_dir = pathfs.Join(get_current_path(), "../ui/dist")
-		} else {
-			frontend_dist_dir = pathfs.Join(pathfs.Dir(execPath), "ui/dist")
-		}
-	}
 	server.Filesystem = os.DirFS(frontend_dist_dir)
 
 	// copy of waqd static assets

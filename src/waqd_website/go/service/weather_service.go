@@ -152,6 +152,12 @@ func (s *WeatherService) GetWeatherForLocation(loc weather.Location, force bool)
 		return nil, false, fmt.Errorf("fetch 7-day forecast: %w", err)
 	}
 
+	// If the provider returned an empty daily list (e.g. near midnight),
+	// synthesize today's entry from the current weather so forecast[0] is
+	// always today and downstream consumers (widget, UI) keep correct day
+	// alignment.
+	forecast = ensureForecastNotEmpty(currentWeather, forecast)
+
 	hourlyDaytime := make([][]weather.Weather, 7)
 	hourlyNighttime := make([][]weather.Weather, 7)
 
@@ -338,4 +344,23 @@ func (s *WeatherService) getProvider(loc weather.Location) *weather.OpenMeteo {
 
 func normalizeLocationKey(loc weather.Location) string {
 	return fmt.Sprintf("%.3f:%.3f", loc.Latitude, loc.Longitude)
+}
+
+// ensureForecastNotEmpty returns the forecast unchanged if it has entries.
+// If it is empty but current weather is available, it synthesizes a single
+// "today" entry from the current weather so forecast[0] is always today and
+// downstream consumers (widget, UI) keep correct day alignment.
+func ensureForecastNotEmpty(current *weather.Weather, forecast []weather.DailyWeather) []weather.DailyWeather {
+	if len(forecast) > 0 || current == nil {
+		return forecast
+	}
+	return []weather.DailyWeather{{
+		Weather:                *current,
+		TempMin:                current.Temp,
+		TempMax:                current.Temp,
+		TempNightMin:           current.Temp,
+		TempNightMax:           current.Temp,
+		ApparentTemperatureMin: current.ApparentTemperature,
+		ApparentTemperatureMax: current.ApparentTemperature,
+	}}
 }

@@ -13,6 +13,7 @@ import (
 
 	"waqd/waqd-website-go/auth"
 	"waqd/waqd-website-go/database"
+	"waqd/waqd-website-go/i18n"
 	"waqd/waqd-website-go/mail"
 	"waqd/waqd-website-go/service"
 	"waqd/waqd-website-go/weather"
@@ -24,11 +25,18 @@ type Routes struct {
 	weatherStore  *database.WeatherStore
 	sender        mail.Sender
 	authenticator *auth.Authenticator
+	translator    *i18n.Translation
 }
 
 // NewRoutes creates a Routes instance.
 func NewRoutes(users *database.UserStore, weatherStore *database.WeatherStore, sender mail.Sender, authenticator *auth.Authenticator) *Routes {
 	return &Routes{users: users, weatherStore: weatherStore, sender: sender, authenticator: authenticator}
+}
+
+// SetTranslator attaches the translation instance used for localized
+// widget responses.
+func (r *Routes) SetTranslator(translator *i18n.Translation) {
+	r.translator = translator
 }
 
 // Register mounts all public routes onto the given Echo group.
@@ -365,29 +373,16 @@ func (r *Routes) getWidgetWeather(c *echo.Context) error {
 	current := payload.CurrentWeather
 	forecast := payload.Forecast
 
-	// If today's forecast entry is missing (e.g. the provider returned an
-	// empty or short daily list near midnight), synthesize it from the
-	// current weather so the day alignment stays correct: forecast[0] must
-	// always be today, forecast[1..3] the next days.
-	if len(forecast) == 0 && current != nil {
-		today := weather.DailyWeather{
-			Weather:                *current,
-			TempMin:                current.Temp,
-			TempMax:                current.Temp,
-			TempNightMin:           current.Temp,
-			TempNightMax:           current.Temp,
-			ApparentTemperatureMin: current.ApparentTemperature,
-			ApparentTemperatureMax: current.ApparentTemperature,
-		}
-		forecast = []weather.DailyWeather{today}
-	}
-
 	response := newWidgetWeatherResponse()
 
 	if current != nil {
 		response.Temp = int(current.Temp)
 		response.ApparentTemperature = int(current.ApparentTemperature)
-		response.Main = current.Main
+		if r.translator != nil {
+			response.Main = r.translator.WeatherCondition(current.Wid, current.Main, c.QueryParam("lang"))
+		} else {
+			response.Main = current.Main
+		}
 		response.Icon = current.Icon
 	}
 

@@ -7,7 +7,7 @@
 
       <div class="mb-2 mr-4">
         <h3 class="font-bold text-xl sm:text-2xl mb-2">{{ modalTitle }}</h3>
-        <select v-model="selectedTimeRange" class="select select-bordered w-full sm:w-auto"
+        <select v-model.number="selectedTimeRange" class="select select-bordered w-full sm:w-auto"
           @change="fetchData">
           <option value="6">{{ t('history_last_6_hours') }}</option>
           <option value="12">{{ t('history_last_12_hours') }}</option>
