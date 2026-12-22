@@ -19,11 +19,14 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 # xvfb: virtual display for GUI-dependent tests
 # vlc + libvlc-dev: media playback dependencies used by the test suite
+# linux-libc-dev: kernel headers (input.h, input-event-codes.h) needed to
+#   build evdev from source (pdm install -G waqd pulls it in)
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     xvfb \
     vlc \
     libvlc-dev \
+    linux-libc-dev \
     git \
     && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
