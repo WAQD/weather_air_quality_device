@@ -80,7 +80,12 @@
         "i18n-ally.keysInUse": [
             "card_exterior",
             "card_interior"
-        ]
+        ],
+        "chat.tools.terminal.autoApprove": {
+            "./gradlew": true,
+            "npm run test:unit": true,
+            "pdm": true
+        }
     },
     "launch": {
         "configurations": [
@@ -106,9 +111,10 @@
                 "request": "launch",
                 "module": "uvicorn",
                 "args": [
-                   "waqd_website.main:web_app",
-                   "--reload",
-                   "--reload-dir=src/waqd_website"
+                    "waqd_website.main:web_app",
+                    "--reload",
+                    "--reload-dir=src/waqd_website",
+                    "--host=0.0.0.0"
                 ],
                 "console": "integratedTerminal",
                 "subProcess": true,
@@ -164,6 +170,14 @@
                 "python": "${command:python.interpreterPath}",
                 "env": {}
             },
+            {
+                "name": "waqd-go-website",
+                "type": "go",
+                "request": "launch",
+                "program": "${workspaceFolder}/src/waqd_website/go",
+                "cwd": "${workspaceFolder}",
+                "console": "integratedTerminal",
+            }
         ]
     }
 }

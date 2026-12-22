@@ -20,20 +20,6 @@ class OpenMeteo(WeatherProvider):
     API_GEOCODING_CMD = (
         "https://geocoding-api.open-meteo.com/v1/search?name={query}&language={lang}"
     )
-    # Open-Meteo defaults to `best_match`. Country-specific overrides live here
-    # so adding another regional preference does not require changing the provider.
-    WEATHER_MODEL_BY_COUNTRY: Dict[str, str] = {
-        "HR": "best_match",
-    }
-
-    @classmethod
-    def weather_model_for_country(cls, country_code: str) -> Optional[str]:
-        return cls.WEATHER_MODEL_BY_COUNTRY.get(country_code.strip().upper())
-
-    @staticmethod
-    def weather_model_name(model: Optional[str]) -> str:
-        """Return the model identifier used by Open-Meteo, or its default."""
-        return model or "best_match"
 
     def __init__(
         self,
@@ -63,19 +49,6 @@ class OpenMeteo(WeatherProvider):
         self._last_hourly_fetch: Optional[datetime] = None
 
         self._geocoding_cache: Dict[str, List[Location]] = {}
-
-    def set_fetch_rates(
-        self,
-        geocoding_fetch_rate_seconds: Optional[int] = None,
-        daily_fetch_rate_seconds: Optional[int] = None,
-        hourly_fetch_rate_seconds: Optional[int] = None,
-    ) -> None:
-        if geocoding_fetch_rate_seconds is not None:
-            self._geocoding_fetch_rate_seconds = geocoding_fetch_rate_seconds
-        if daily_fetch_rate_seconds is not None:
-            self._daily_fetch_rate_seconds = daily_fetch_rate_seconds
-        if hourly_fetch_rate_seconds is not None:
-            self._hourly_fetch_rate_seconds = hourly_fetch_rate_seconds
 
     def find_location_candidates(self, query: str, lang="en", force=False) -> List[Location]:
         cache_key = f"{lang}:{query.strip().lower()}"

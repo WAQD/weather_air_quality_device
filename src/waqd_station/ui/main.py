@@ -34,6 +34,7 @@ web_app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost",
+        "http://127.0.0.1",
         "https://waqd.de",
     ],
     allow_credentials=True,

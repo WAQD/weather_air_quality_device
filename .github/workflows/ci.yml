@@ -212,7 +212,9 @@ jobs:
         id: build_image
         run: |
           VCS_REF=$(git rev-parse --short=6 HEAD)
-          IMAGE_TAG="v${{ steps.package_version.outputs.version }}-${VCS_REF}"
+          # Go website image: major version bumped to 1.x; minor/patch track
+          # the frontend package version, suffix is the commit.
+          IMAGE_TAG="v1.${{ steps.package_version.outputs.version }}-${VCS_REF}"
           echo "image_tag=${IMAGE_TAG}" >> $GITHUB_OUTPUT
           TAGS="-t goszpeti/waqd_website:latest -t goszpeti/waqd_website:${IMAGE_TAG}"
           docker buildx build \
@@ -224,7 +226,7 @@ jobs:
             --build-arg VERSION=$(git describe --tags || echo "dev") \
             $TAGS \
             --load \
-            -f src/waqd_website/Dockerfile \
+            -f src/waqd_website/Dockerfile.go \
             .
 
       - name: Push Docker image

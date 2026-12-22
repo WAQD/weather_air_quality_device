@@ -17,6 +17,7 @@ from waqd_station.ui.api.weather.v1.connector import WeatherRetrieval
 if TYPE_CHECKING:
     from waqd_station.app.component_reg import ComponentRegistry
 
+
 class WAQDDeviceClient(Component):
     def __init__(self, components: "ComponentRegistry", user_api_key: str, device_id: str):
         super().__init__(components)
@@ -150,7 +151,7 @@ class WAQDDeviceClient(Component):
             self._logger.info(
                 "WS: Received sensor_history_request for %s (%d hours)",
                 sensor_type or "all sensors",
-                hours
+                hours,
             )
             await self._send_sensor_history_data(hours=hours, sensor_type=sensor_type)
         elif message_type == "device_owners":
@@ -173,65 +174,63 @@ class WAQDDeviceClient(Component):
         self, hours: int = 12, sensor_type: Optional[str] = None
     ):
         """Collect and send sensor history data for interior sensors
-        
+
         Args:
             hours: Number of hours of history to send
             sensor_type: Specific sensor type to send (e.g., 'temp_degC'), or None for all
         """
         try:
             from waqd.components.sensor_base import SensorValueLogger
-            
+
             # Define all available sensors
             all_sensors = [
-                {'location': 'interior', 'type': 'temp_degC', 'hours': hours},
-                {'location': 'interior', 'type': 'humidity_%', 'hours': hours},
-                {'location': 'interior', 'type': 'CO2_ppm', 'hours': hours},
-                {'location': 'interior', 'type': 'pressure_hPa', 'hours': hours},
+                {"location": "interior", "type": "temp_degC", "hours": hours},
+                {"location": "interior", "type": "humidity_%", "hours": hours},
+                {"location": "interior", "type": "CO2_ppm", "hours": hours},
+                {"location": "interior", "type": "pressure_hPa", "hours": hours},
             ]
-            
+
             # Filter to only requested sensor type if specified
             if sensor_type:
-                sensors = [s for s in all_sensors if s['type'] == sensor_type]
+                sensors = [s for s in all_sensors if s["type"] == sensor_type]
                 if not sensors:
                     self._logger.warning("WS: Unknown sensor type requested: %s", sensor_type)
                     return
             else:
                 sensors = all_sensors
-            
+
             history_data = {}
-            
+
             # Helper function for threaded execution
             def fetch_history(sensor):
                 try:
-                    return sensor['type'], SensorValueLogger.get_sensor_values(
-                        sensor['location'],
-                        sensor['type'],
-                        minutes_to_read=sensor['hours'] * 60
+                    return sensor["type"], SensorValueLogger.get_sensor_values(
+                        sensor["location"], sensor["type"], minutes_to_read=sensor["hours"] * 60
                     )
                 except Exception as e:
-                    self._logger.warning("WS: Failed to get history for %s: %s", sensor['type'], e)
-                    return sensor['type'], []
+                    self._logger.warning(
+                        "WS: Failed to get history for %s: %s", sensor["type"], e
+                    )
+                    return sensor["type"], []
 
             # Use thread pool to avoid blocking async loop with synchronous DB/File IO
             from concurrent.futures import ThreadPoolExecutor
+
             with ThreadPoolExecutor(max_workers=len(sensors)) as executor:
                 results = list(executor.map(fetch_history, sensors))
 
             for sensor_type_name, time_value_pairs in results:
                 if not time_value_pairs:
                     continue
-                
+
                 # Convert to serializable format
                 data_points = [
-                    {
-                        'timestamp': dt.isoformat(),
-                        'value': float(value)
-                    }
+                    {"timestamp": dt.isoformat(), "value": float(value)}
                     for dt, value in time_value_pairs
                 ]
-                
+
                 history_data[sensor_type_name] = data_points
-            
+
             if history_data:
                 await self.send_sensor_history_data(history_data)
         except Exception as e:
@@ -246,12 +245,12 @@ class WAQDDeviceClient(Component):
                 # Convert dataclass to dict
                 weather_dict = asdict(current_weather)
                 # Convert datetime and time objects to ISO strings
-                weather_dict['date_time'] = current_weather.date_time.isoformat()
-                weather_dict['fetch_time'] = current_weather.fetch_time.isoformat()
-                weather_dict['sunrise'] = current_weather.sunrise.isoformat()
-                weather_dict['sunset'] = current_weather.sunset.isoformat()
+                weather_dict["date_time"] = current_weather.date_time.isoformat()
+                weather_dict["fetch_time"] = current_weather.fetch_time.isoformat()
+                weather_dict["sunrise"] = current_weather.sunrise.isoformat()
+                weather_dict["sunset"] = current_weather.sunset.isoformat()
                 await self.send_weather_data(weather_dict)
-            
+
             # Also send forecast data
             await self._send_forecast_data()
             # Also send hourly forecast data
@@ -303,10 +302,10 @@ class WAQDDeviceClient(Component):
                 for day in forecast:
                     day_dict = asdict(day)
                     # Convert datetime and time objects to ISO strings
-                    day_dict['date_time'] = day.date_time.isoformat()
-                    day_dict['fetch_time'] = day.fetch_time.isoformat()
-                    day_dict['sunrise'] = day.sunrise.isoformat()
-                    day_dict['sunset'] = day.sunset.isoformat()
+                    day_dict["date_time"] = day.date_time.isoformat()
+                    day_dict["fetch_time"] = day.fetch_time.isoformat()
+                    day_dict["sunrise"] = day.sunrise.isoformat()
+                    day_dict["sunset"] = day.sunset.isoformat()
                     forecast_list.append(day_dict)
                 await self.send_forecast_data(forecast_list)
         except Exception as e:
@@ -352,10 +351,10 @@ class WAQDDeviceClient(Component):
                 for point in day_points:
                     point_dict = asdict(point)
                     # Convert datetime and time objects to ISO strings
-                    point_dict['date_time'] = point.date_time.isoformat()
-                    point_dict['fetch_time'] = point.fetch_time.isoformat()
-                    point_dict['sunrise'] = point.sunrise.isoformat()
-                    point_dict['sunset'] = point.sunset.isoformat()
+                    point_dict["date_time"] = point.date_time.isoformat()
+                    point_dict["fetch_time"] = point.fetch_time.isoformat()
+                    point_dict["sunrise"] = point.sunrise.isoformat()
+                    point_dict["sunset"] = point.sunset.isoformat()
 
                     if point.is_daytime():
                         day_daytime.append(point_dict)
@@ -364,7 +363,7 @@ class WAQDDeviceClient(Component):
 
                 daytime_data.append(day_daytime)
                 nighttime_data.append(day_nighttime)
-            
+
             await self.send_hourly_forecast_data(daytime_data, nighttime_data)
         except Exception as e:
             self._logger.error("WS: Error collecting/sending hourly forecast data: %s", e)

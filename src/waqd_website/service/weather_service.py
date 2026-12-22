@@ -127,9 +127,7 @@ class WebsiteWeatherService:
                 "forecast": [self._serialize_daily_weather(day) for day in forecast],
                 "hourly_daytime": [],
                 "hourly_nighttime": [],
-                "weather_model": OpenMeteo.weather_model_name(
-                    OpenMeteo.weather_model_for_country(location.country_code)
-                ),
+                "weather_model": "best_match",
             }
 
             for day_points in hourly_forecast:
@@ -161,17 +159,14 @@ class WebsiteWeatherService:
 
     def _get_provider(self, location: Location) -> OpenMeteo:
         cache_key = self._normalize_location_key(location)
-        model = OpenMeteo.weather_model_for_country(location.country_code)
-        provider_cache_key = f"{cache_key}:{model or 'best_match'}"
         with self._lock:
-            provider = self._provider_cache.get(provider_cache_key)
+            provider = self._provider_cache.get(cache_key)
             if provider is None:
                 provider = OpenMeteo(
                     longitude=location.longitude,
                     latitude=location.latitude,
-                    model=model,
                 )
-                self._provider_cache[provider_cache_key] = provider
+                self._provider_cache[cache_key] = provider
             return provider
 
     def _get_fetch_lock(self, cache_key: str) -> Lock:
@@ -191,8 +186,7 @@ class WebsiteWeatherService:
 
     @classmethod
     def _weather_cache_key(cls, location: Location) -> str:
-        model = OpenMeteo.weather_model_for_country(location.country_code) or "best_match"
-        return f"{cls._normalize_location_key(location)}:{model}"
+        return cls._normalize_location_key(location)
 
     @staticmethod
     def _normalize_location_key(location: Location) -> str:

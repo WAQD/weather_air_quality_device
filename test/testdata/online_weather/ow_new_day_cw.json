@@ -1,1 +1,43 @@
-{"coord":{"lon":11.4333,"lat":48.7667},"weather":[{"id":803,"main":"Clouds","description":"broken clouds","icon":"04n"}],"base":"stations","main":{"temp":12.24,"feels_like":11.66,"temp_min":12,"temp_max":12.78,"pressure":1007,"humidity":82},"visibility":10000,"wind":{"speed":1.54,"deg":180},"clouds":{"all":76},"dt":1620600769,"sys":{"type":1,"id":1864,"country":"DE","sunrise":1620617985,"sunset":1620672098},"timezone":7200,"id":2895992,"name":"Location","cod":200}
+{
+    "coord": {
+        "lon": 11.4333,
+        "lat": 48.7667
+    },
+    "weather": [
+        {
+            "id": 803,
+            "main": "Clouds",
+            "description": "broken clouds",
+            "icon": "04n"
+        }
+    ],
+    "base": "stations",
+    "main": {
+        "temp": 12.24,
+        "feels_like": 11.66,
+        "temp_min": 12,
+        "temp_max": 12.78,
+        "pressure": 1007,
+        "humidity": 82
+    },
+    "visibility": 10000,
+    "wind": {
+        "speed": 1.54,
+        "deg": 180
+    },
+    "clouds": {
+        "all": 76
+    },
+    "dt": 1620600769,
+    "sys": {
+        "type": 1,
+        "id": 1864,
+        "country": "DE",
+        "sunrise": 1620617985,
+        "sunset": 1620672098
+    },
+    "timezone": 7200,
+    "id": 2895992,
+    "name": "Location",
+    "cod": 200
+}
