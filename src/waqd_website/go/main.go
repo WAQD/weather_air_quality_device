@@ -153,6 +153,8 @@ func main() {
 
 	mount_routes(server, db, weatherService, userStore, weatherStore, deviceStore, deviceRegStore, emailSender, authenticator, deviceManager)
 
+	fmt.Printf("Application is ready: listening on %s:%d\n", hostname, port)
+
 	error := server.Start("0.0.0.0:" + strconv.Itoa(port))
 	if error != nil {
 		fmt.Println(error.Error())
