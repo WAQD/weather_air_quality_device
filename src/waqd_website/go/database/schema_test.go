@@ -7,13 +7,31 @@ import (
 
 func TestBuildCreateTable(t *testing.T) {
 	for _, table := range tables {
-		createTable, _, err := buildCreateTable(table)
+		createTable, _, err := buildCreateTable("sqlite3", table)
 		if err != nil {
 			t.Errorf("table %s: %v", table.name, err)
 			continue
 		}
 		if !strings.Contains(createTable, "CREATE TABLE IF NOT EXISTS "+table.name) {
 			t.Errorf("table %s: missing CREATE TABLE statement", table.name)
+		}
+	}
+}
+
+func TestBuildCreateTablePostgres(t *testing.T) {
+	for _, table := range tables {
+		createTable, _, err := buildCreateTable("postgres", table)
+		if err != nil {
+			t.Errorf("table %s: %v", table.name, err)
+			continue
+		}
+		// Postgres needs quoted identifiers for reserved words like "user".
+		if !strings.Contains(createTable, `CREATE TABLE IF NOT EXISTS "`+table.name+`"`) {
+			t.Errorf("table %s: missing quoted CREATE TABLE statement", table.name)
+		}
+		// Postgres uses SERIAL for auto-increment, not AUTOINCREMENT.
+		if strings.Contains(createTable, "AUTOINCREMENT") {
+			t.Errorf("table %s: should not contain AUTOINCREMENT for postgres", table.name)
 		}
 	}
 }

@@ -32,39 +32,54 @@ const (
 type tableDef struct {
 	name             string
 	model            any
-	tableConstraints []string
+	tableConstraints []func(driver string) string
 }
 
 var tables = []tableDef{
 	{name: TableUser, model: User{}},
 	{name: TableDevice, model: Device{}},
-	{name: TableUserDeviceLink, model: UserDeviceLink{}, tableConstraints: []string{
-		"PRIMARY KEY (user_id, device_id)",
-		fmt.Sprintf("FOREIGN KEY (user_id) REFERENCES %s(id)", TableUser),
-		fmt.Sprintf("FOREIGN KEY (device_id) REFERENCES %s(id)", TableDevice),
+	{name: TableUserDeviceLink, model: UserDeviceLink{}, tableConstraints: []func(string) string{
+		func(driver string) string { return "PRIMARY KEY (user_id, device_id)" },
+		func(driver string) string {
+			return fmt.Sprintf("FOREIGN KEY (user_id) REFERENCES %s(id)", quoteIdent(driver, TableUser))
+		},
+		func(driver string) string {
+			return fmt.Sprintf("FOREIGN KEY (device_id) REFERENCES %s(id)", quoteIdent(driver, TableDevice))
+		},
 	}},
-	{name: TableDeviceRegistrationSession, model: DeviceRegistrationSession{}, tableConstraints: []string{
-		fmt.Sprintf("FOREIGN KEY (requesting_user_id) REFERENCES %s(id)", TableUser),
+	{name: TableDeviceRegistrationSession, model: DeviceRegistrationSession{}, tableConstraints: []func(string) string{
+		func(driver string) string {
+			return fmt.Sprintf("FOREIGN KEY (requesting_user_id) REFERENCES %s(id)", quoteIdent(driver, TableUser))
+		},
 	}},
 	{name: TableServerConfig, model: ServerConfig{}},
-	{name: TableUserWeatherLocation, model: UserWeatherLocation{}, tableConstraints: []string{
-		fmt.Sprintf("FOREIGN KEY (user_id) REFERENCES %s(id)", TableUser),
+	{name: TableUserWeatherLocation, model: UserWeatherLocation{}, tableConstraints: []func(string) string{
+		func(driver string) string {
+			return fmt.Sprintf("FOREIGN KEY (user_id) REFERENCES %s(id)", quoteIdent(driver, TableUser))
+		},
 	}},
-	{name: TableUserSavedWeatherLocation, model: UserSavedWeatherLocation{}, tableConstraints: []string{
-		fmt.Sprintf("FOREIGN KEY (user_id) REFERENCES %s(id)", TableUser),
+	{name: TableUserSavedWeatherLocation, model: UserSavedWeatherLocation{}, tableConstraints: []func(string) string{
+		func(driver string) string {
+			return fmt.Sprintf("FOREIGN KEY (user_id) REFERENCES %s(id)", quoteIdent(driver, TableUser))
+		},
 	}},
-	{name: TablePasswordResetToken, model: PasswordResetToken{}, tableConstraints: []string{
-		fmt.Sprintf("FOREIGN KEY (user_id) REFERENCES %s(id)", TableUser),
+	{name: TablePasswordResetToken, model: PasswordResetToken{}, tableConstraints: []func(string) string{
+		func(driver string) string {
+			return fmt.Sprintf("FOREIGN KEY (user_id) REFERENCES %s(id)", quoteIdent(driver, TableUser))
+		},
 	}},
-	{name: TableEmailVerificationToken, model: EmailVerificationToken{}, tableConstraints: []string{
-		fmt.Sprintf("FOREIGN KEY (user_id) REFERENCES %s(id)", TableUser),
+	{name: TableEmailVerificationToken, model: EmailVerificationToken{}, tableConstraints: []func(string) string{
+		func(driver string) string {
+			return fmt.Sprintf("FOREIGN KEY (user_id) REFERENCES %s(id)", quoteIdent(driver, TableUser))
+		},
 	}},
 }
 
 // CreateSchema creates all tables and indexes if they don't exist.
 func CreateSchema(db *sqlx.DB) error {
+	driver := db.DriverName()
 	for _, table := range tables {
-		createTable, indexStatements, err := buildCreateTable(table)
+		createTable, indexStatements, err := buildCreateTable(driver, table)
 		if err != nil {
 			return err
 		}
