@@ -115,6 +115,45 @@ func newWidgetWeatherResponse() widgetWeatherResponse {
 	}
 }
 
+// buildWidgetWeatherResponse converts the shared weather payload into the
+// JSON contract consumed by Android's WidgetRefreshWorker and
+// WeatherWidgetProvider.
+func buildWidgetWeatherResponse(locationName, localizedMain string, current *weather.Weather, forecast []weather.DailyWeather, updatedAt int64) widgetWeatherResponse {
+	response := newWidgetWeatherResponse()
+	response.LocationName = locationName
+	response.Update = updatedAt
+	if current != nil {
+		response.Temp = int(current.Temp)
+		response.ApparentTemperature = int(current.ApparentTemperature)
+		response.Main = localizedMain
+		response.Icon = current.Icon
+	}
+	if len(forecast) > 0 {
+		response.TempMin = int(forecast[0].TempMin)
+		response.TempMax = int(forecast[0].TempMax)
+		response.ApparentTemperatureMin = int(forecast[0].ApparentTemperatureMin)
+		response.ApparentTemperatureMax = int(forecast[0].ApparentTemperatureMax)
+	}
+
+	weekdayKeys := []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
+	for i := 1; i < 4 && i < len(forecast); i++ {
+		day := forecast[i]
+		weekdayIndex := int(day.DateTime.Weekday()) - 1
+		if weekdayIndex < 0 {
+			weekdayIndex = 6
+		}
+		response.Forecast3Days = append(response.Forecast3Days, widgetForecastDay{
+			Day:                    weekdayKeys[weekdayIndex],
+			Icon:                   day.Icon,
+			TempMin:                int(day.TempMin),
+			TempMax:                int(day.TempMax),
+			ApparentTemperatureMin: int(day.ApparentTemperatureMin),
+			ApparentTemperatureMax: int(day.ApparentTemperatureMax),
+		})
+	}
+	return response
+}
+
 type widgetLocation struct {
 	Name      string  `json:"name"`
 	Latitude  float64 `json:"latitude"`
@@ -372,49 +411,15 @@ func (r *Routes) getWidgetWeather(c *echo.Context) error {
 	// Build response.
 	current := payload.CurrentWeather
 	forecast := payload.Forecast
-
-	response := newWidgetWeatherResponse()
-
+	main := ""
 	if current != nil {
-		response.Temp = int(current.Temp)
-		response.ApparentTemperature = int(current.ApparentTemperature)
 		if r.translator != nil {
-			response.Main = r.translator.WeatherCondition(current.Wid, current.Main, c.QueryParam("lang"))
+			main = r.translator.WeatherCondition(current.Wid, current.Main, c.QueryParam("lang"))
 		} else {
-			response.Main = current.Main
+			main = current.Main
 		}
-		response.Icon = current.Icon
 	}
-
-	if len(forecast) > 0 {
-		response.TempMin = int(forecast[0].TempMin)
-		response.TempMax = int(forecast[0].TempMax)
-		response.ApparentTemperatureMin = int(forecast[0].ApparentTemperatureMin)
-		response.ApparentTemperatureMax = int(forecast[0].ApparentTemperatureMax)
-	}
-
-	response.LocationName = location.Name
-	response.Update = time.Now().UnixMilli()
-
-	// Build 3-day forecast.
-	weekdayKeys := []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
-	for i := 1; i < 4 && i < len(forecast); i++ {
-		day := forecast[i]
-		weekday := day.DateTime.Weekday()
-		weekdayIndex := int(weekday) - 1
-		if weekdayIndex < 0 {
-			weekdayIndex = 6
-		}
-
-		response.Forecast3Days = append(response.Forecast3Days, widgetForecastDay{
-			Day:                    weekdayKeys[weekdayIndex],
-			Icon:                   day.Icon,
-			TempMin:                int(day.TempMin),
-			TempMax:                int(day.TempMax),
-			ApparentTemperatureMin: int(day.ApparentTemperatureMin),
-			ApparentTemperatureMax: int(day.ApparentTemperatureMax),
-		})
-	}
+	response := buildWidgetWeatherResponse(location.Name, main, current, forecast, time.Now().UnixMilli())
 
 	return c.JSON(http.StatusOK, response)
 }
