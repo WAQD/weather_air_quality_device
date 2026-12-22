@@ -13,6 +13,7 @@ package database
 import (
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -41,9 +42,11 @@ func ConfigFromEnv() Config {
 
 	if pgURL := os.Getenv("POSTGRES_URL"); pgURL != "" {
 		// POSTGRES_URL is expected to be "host:port" (same as the Python version).
+		// sslmode=disable: the in-cluster Postgres has no TLS; lib/pq defaults
+		// to prefer, which fails against a server without SSL.
 		return Config{
 			Driver: "postgres",
-			DSN:    fmt.Sprintf("postgres://postgres:%s@%s/waqd_userdata", password, pgURL),
+			DSN:    fmt.Sprintf("postgres://postgres:%s@%s/waqd_userdata?sslmode=disable", password, pgURL),
 		}
 	}
 
@@ -53,6 +56,25 @@ func ConfigFromEnv() Config {
 		Driver: "sqlite3",
 		DSN:    "./waqd_userdata.db?_foreign_keys=on",
 	}
+}
+
+// MaskDSN redacts the password in a DSN so it is safe to log.
+func MaskDSN(dsn string) string {
+	at := strings.LastIndex(dsn, "@")
+	if at < 0 {
+		return dsn
+	}
+	schemeEnd := strings.Index(dsn, "://")
+	if schemeEnd < 0 || schemeEnd > at {
+		return dsn
+	}
+	userEnd := strings.LastIndexAny(dsn[schemeEnd+3:at], ":")
+	if userEnd < 0 {
+		return dsn
+	}
+	// shift userEnd back to the full-string offset
+	userEnd += schemeEnd + 3
+	return dsn[:userEnd+1] + "****" + dsn[at:]
 }
 
 // NewDB opens the database, verifies connectivity, and configures pooling.

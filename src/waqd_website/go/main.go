@@ -106,7 +106,7 @@ func main() {
 
 	// Database
 	dbConfig := database.ConfigFromEnv()
-	fmt.Printf("Database: driver=%s dsn=%s\n", dbConfig.Driver, dbConfig.DSN)
+	fmt.Printf("Database: driver=%s dsn=%s\n", dbConfig.Driver, database.MaskDSN(dbConfig.DSN))
 	if dbConfig.Driver == "sqlite3" {
 		absPath, err := filepath.Abs(strings.SplitN(dbConfig.DSN, "?", 2)[0])
 		if err == nil {
