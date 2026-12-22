@@ -253,6 +253,14 @@ export default defineConfig({
     // Copy assets from src/waqd_assets during build (excluding Python files)
     viteStaticCopy({
       targets: [
+        // maplibre-gl spawns its worker via a relative URL next to the
+        // bundle (maplibre-gl-worker.mjs); Vite does not emit it, so copy
+        // it next to the hashed bundle in dist/assets.
+        {
+          src: 'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs',
+          dest: 'assets/',
+          rename: { stripBase: 3 },
+        },
         {
           src: '../../waqd_assets/gui_base/**/*.{avif,jpg,jpeg,png,svg}',
           dest: 'static/gui_base',
