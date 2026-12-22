@@ -17,7 +17,7 @@ FROM python:3.14-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# xvfb: virtual display for GUI-dependent tests
+# xvfb + xauth: virtual display for GUI-dependent tests (xvfb-run requires xauth)
 # vlc + libvlc-dev: media playback dependencies used by the test suite
 # build-essential + linux-libc-dev: full C toolchain (gcc, libc6-dev for
 #   assert.h etc., make) and kernel headers (input.h, input-event-codes.h)
@@ -26,6 +26,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     xvfb \
+    xauth \
     vlc \
     libvlc-dev \
     build-essential \
