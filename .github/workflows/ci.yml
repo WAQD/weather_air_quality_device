@@ -137,9 +137,12 @@ jobs:
 
       - name: Install dependencies
         # --no-isolation: adafruit-blinka's build-system.requires is
-        # broken (setuptools_scm expects vcs_versioning); all other packages
-        # in the lockfile have wheels and don't need isolation anyway.
+        # broken (setuptools_scm expects vcs_versioning). Install the project's
+        # build requirements in PDM's project environment before syncing.
         run: |
+          pdm run python -m ensurepip
+          pdm run python -m pip install pdm-backend pdm-build-locked
+          pdm run python -c "import pdm.backend; from importlib.metadata import version; print('Build dependencies:', version('pdm-backend'), version('pdm-build-locked'))"
           pdm install --frozen-lockfile -G test -G waqd --no-isolation
 
       - name: Run Python tests
