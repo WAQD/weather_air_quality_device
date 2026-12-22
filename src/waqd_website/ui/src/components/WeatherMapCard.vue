@@ -215,9 +215,10 @@ const tickLabelStyle = legendLabelStyle
 // Open-Meteo's public map-data endpoint. The data is hosted on S3 with
 // proper CORS headers (Access-Control-Allow-Origin: *).
 const DATA_BASE_URL = 'https://openmeteo.s3.amazonaws.com/data_spatial'
-const MAP_MODEL_BY_COUNTRY: Record<string, string> = {
-  HR: 'ecmwf_ifs',
-}
+// Model names must match the S3 bucket layout: the plain `dwd_icon` domain was
+// removed upstream (its requests now 404), so use the concrete regional/global
+// domains that still exist there.
+const WEATHER_MODEL = 'dwd_icon_eu_native'
 
 // Default view is deliberately wide (roughly country/region scale) so the
 // surrounding weather patterns are visible, not just the local area.
@@ -244,11 +245,6 @@ const BASE_STYLE: StyleSpecification = {
 
 const { currentLocation, isLoadingWeather } = useWebsiteWeather()
 const { t } = useTranslation()
-
-const weatherModel = computed(() =>
-  MAP_MODEL_BY_COUNTRY[currentLocation.value?.country_code?.trim().toUpperCase() ?? '']
-  ?? 'dwd_icon',
-)
 
 const mapContainer = ref<HTMLElement | null>(null)
 const activeLayer = ref<LayerId>('temperature')
@@ -339,7 +335,7 @@ function timeStepFor(offset: number): string {
 }
 
 function layerSourceUrl(variable: string, offset: number): string {
-  return `om://${DATA_BASE_URL}/${weatherModel.value}/latest.json?time_step=${timeStepFor(offset)}&variable=${variable}&tile_size=256`
+  return `om://${DATA_BASE_URL}/${WEATHER_MODEL}/latest.json?time_step=${timeStepFor(offset)}&variable=${variable}&tile_size=256`
 }
 
 function stepTime(delta: number): void {
@@ -834,15 +830,6 @@ watch(currentLocation, async (location) => {
   } else {
     recenter()
   }
-})
-
-watch(weatherModel, async () => {
-  if (!map || !currentLocation.value) {
-    return
-  }
-  destroyMap()
-  await nextTick()
-  observeMapContainer()
 })
 
 watch(timeOffset, () => {
