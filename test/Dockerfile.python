@@ -1,0 +1,37 @@
+# Pre-baked Python test environment for the CI test-python job.
+#
+# Contains Python 3.14, pdm, xvfb, vlc and libvlc-dev so the CI job does not
+# need to run `apt-get install` on every run (the slowest part of the job).
+#
+# Build and push (from repo root):
+#   docker build -t goszpeti/waqd-test-python:latest -f test/Dockerfile.python .
+#   docker push goszpeti/waqd-test-python:latest
+#
+# Usage in CI:
+#   test-python:
+#     runs-on: ubuntu-latest
+#     container:
+#       image: goszpeti/waqd-test-python:latest
+
+FROM python:3.14-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# xvfb: virtual display for GUI-dependent tests
+# vlc + libvlc-dev: media playback dependencies used by the test suite
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    xvfb \
+    vlc \
+    libvlc-dev \
+    git \
+    && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# pdm: dependency management (matches the project's toolchain)
+RUN pip install --no-cache-dir pdm
+
+WORKDIR /waqd
+
+# Default command runs the test suite; CI overrides with its own run steps.
+CMD ["pdm", "--version"]
