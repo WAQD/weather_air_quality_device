@@ -136,11 +136,11 @@ jobs:
             pdm-${{ runner.os }}-
 
       - name: Install dependencies
-        # --no-build-isolation: adafruit-blinka's build-system.requires is
+        # --no-isolation: adafruit-blinka's build-system.requires is
         # broken (setuptools_scm expects vcs_versioning); all other packages
         # in the lockfile have wheels and don't need isolation anyway.
         run: |
-          pdm install --frozen-lockfile -G test -G waqd --no-build-isolation
+          pdm install --frozen-lockfile -G test -G waqd --no-isolation
 
       - name: Run Python tests
         run: xvfb-run -a env PYTHONPATH=src pdm run pytest test/basics test/waqd_station/components -m "not hardware and not integration" -q --timeout=60
@@ -197,7 +197,7 @@ jobs:
   #         WAQD_HW_CONNECTED: "1"
   #       run: PYTHONPATH=src pdm run pytest test/waqd_station/hardware -q --timeout=60
 
-  build:
+  build-website-image:
     needs: [changes, test-node, test-python, test-installer]
     # Tags and manual runs remain explicit build requests. On normal pushes
     # and pull requests, publish only when image inputs changed.
