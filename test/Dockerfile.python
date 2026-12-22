@@ -19,15 +19,16 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 # xvfb: virtual display for GUI-dependent tests
 # vlc + libvlc-dev: media playback dependencies used by the test suite
-# gcc + linux-libc-dev: toolchain and kernel headers (input.h,
-#   input-event-codes.h) needed to build evdev from source
-#   (pdm install -G waqd pulls it in)
+# build-essential + linux-libc-dev: full C toolchain (gcc, libc6-dev for
+#   assert.h etc., make) and kernel headers (input.h, input-event-codes.h)
+#   needed to build evdev from source (pdm install -G waqd pulls it in).
+#   The slim Python image has no C dev environment at all.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     xvfb \
     vlc \
     libvlc-dev \
-    gcc \
+    build-essential \
     linux-libc-dev \
     git \
     && \
