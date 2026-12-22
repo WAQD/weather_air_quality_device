@@ -76,12 +76,19 @@ func main() {
 	// is not set (local development without Redis).
 	redisAddr := os.Getenv("WAQD_RATE_LIMIT_STORAGE_URI")
 	if redisAddr != "" {
-		// Strip redis:// scheme if present.
+		// Parse the URI: redis://host:port/db → host:port + db number.
 		redisAddr = strings.TrimPrefix(redisAddr, "redis://")
+		redisDB := 0
+		if slashIdx := strings.LastIndex(redisAddr, "/"); slashIdx >= 0 {
+			if db, err := strconv.Atoi(redisAddr[slashIdx+1:]); err == nil {
+				redisDB = db
+				redisAddr = redisAddr[:slashIdx]
+			}
+		}
 
 		limiter, err := ratelimit.NewLimiter(ratelimit.Config{
 			RedisAddr:     redisAddr,
-			RedisDB:       0,
+			RedisDB:       redisDB,
 			KeyPrefix:     "waqd:ratelimit:",
 			DefaultLimit:  100,
 			DefaultWindow: time.Minute,
