@@ -35,7 +35,8 @@ RUN apt-get update && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # pdm: dependency management (matches the project's toolchain)
-RUN pip install --no-cache-dir pdm
+# Also install pdm-backend so --no-isolation builds can import pdm.backend.
+RUN pip install --no-cache-dir pdm pdm-backend
 
 WORKDIR /waqd
 
