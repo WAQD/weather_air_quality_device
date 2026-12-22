@@ -189,14 +189,9 @@ jobs:
   #       run: PYTHONPATH=src pdm run pytest test/waqd_station/hardware -q --timeout=60
 
   build-website-image:
-    needs: [test-node, test-python, test-installer]
-    # Build after every green test run, including test-only fixes.
-    # always() handles the optionally skipped test-image ancestor.
-    if: >-
-      always() &&
-      needs.test-node.result == 'success' &&
-      needs.test-python.result == 'success' &&
-      needs.test-installer.result == 'success'
+    # Runs in parallel with the tests: the image build compiles the frontend
+    # and Go server itself (Dockerfile.go), so it validates its own sources.
+    # The test jobs still gate whether the image gets pushed to Docker Hub.
     runs-on: ubuntu-latest
     outputs:
       version_comment: ${{ steps.set_tag.outputs.version_comment }}
