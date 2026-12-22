@@ -2,6 +2,7 @@
 package weather
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -65,6 +66,21 @@ type websiteWeatherResponse struct {
 	HourlyNighttime [][]weather.Weather    `json:"hourly_nighttime"`
 	WeatherModel    string                 `json:"weather_model"`
 	Cached          bool                   `json:"cached"`
+}
+
+// MarshalWebsiteWeatherResponse serializes the weather payload returned by
+// the website endpoint. Kept as a small function so its JSON contract can be
+// tested independently of authentication and database setup.
+func MarshalWebsiteWeatherResponse(payload *service.WeatherPayload, loc *weather.Location, cached bool) ([]byte, error) {
+	return json.Marshal(websiteWeatherResponse{
+		Location:        toPayload(loc),
+		CurrentWeather:  payload.CurrentWeather,
+		Forecast:        payload.Forecast,
+		HourlyDaytime:   payload.HourlyDaytime,
+		HourlyNighttime: payload.HourlyNighttime,
+		WeatherModel:    payload.WeatherModel,
+		Cached:          cached,
+	})
 }
 
 func toPayload(loc *weather.Location) *locationPayload {
@@ -345,15 +361,11 @@ func (r *Routes) getWeatherPreview(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
 
-	return c.JSON(http.StatusOK, websiteWeatherResponse{
-		Location:        toPayload(&loc),
-		CurrentWeather:  payload.CurrentWeather,
-		Forecast:        payload.Forecast,
-		HourlyDaytime:   payload.HourlyDaytime,
-		HourlyNighttime: payload.HourlyNighttime,
-		WeatherModel:    payload.WeatherModel,
-		Cached:          cached,
-	})
+	responseJSON, err := MarshalWebsiteWeatherResponse(payload, &loc, cached)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+	}
+	return c.Blob(http.StatusOK, "application/json", responseJSON)
 }
 
 // --- helpers ---

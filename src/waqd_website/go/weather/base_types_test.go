@@ -1,6 +1,7 @@
 package weather
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 )
@@ -16,6 +17,37 @@ func TestLocation_Validate(t *testing.T) {
 	}
 	if err != nil {
 		t.Errorf("Expected no error, got %v", err)
+	}
+}
+
+func TestDailyWeatherJSONUsesFrontendForecastFieldNames(t *testing.T) {
+	day := DailyWeather{
+		Weather:                Weather{Main: "rain", Temp: 4.5},
+		TempMin:                1.2,
+		TempMax:                7.8,
+		TempNightMin:           0.5,
+		TempNightMax:           5.1,
+		ApparentTemperatureMin: -1.0,
+		ApparentTemperatureMax: 6.0,
+	}
+
+	data, err := json.Marshal(day)
+	if err != nil {
+		t.Fatalf("marshal DailyWeather: %v", err)
+	}
+
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal(data, &payload); err != nil {
+		t.Fatalf("unmarshal DailyWeather JSON: %v", err)
+	}
+	for _, key := range []string{
+		"main", "temp", "temp_min", "temp_max", "temp_night_min", "temp_night_max",
+		"date_time", "icon", "wid", "sunrise", "sunset", "apparent_temperature_min",
+		"apparent_temperature_max",
+	} {
+		if _, ok := payload[key]; !ok {
+			t.Errorf("frontend forecast field %q missing from JSON: %s", key, data)
+		}
 	}
 }
 

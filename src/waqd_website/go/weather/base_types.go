@@ -117,15 +117,15 @@ func IsDaytime(w *Weather) bool {
 
 type DailyWeather struct {
 	Weather
-	TempMin                     float64
-	TempMax                     float64
-	TempNightMin                float64
-	TempNightMax                float64
-	PrecipitationProbabilityMax float64
-	UvIndexMax                  float64
-	WindGustsMax                float64
-	ApparentTemperatureMax      float64
-	ApparentTemperatureMin      float64
+	TempMin                     float64 `json:"temp_min"`
+	TempMax                     float64 `json:"temp_max"`
+	TempNightMin                float64 `json:"temp_night_min"`
+	TempNightMax                float64 `json:"temp_night_max"`
+	PrecipitationProbabilityMax float64 `json:"precipitation_probability_max"`
+	UvIndexMax                  float64 `json:"uv_index_max"`
+	WindGustsMax                float64 `json:"wind_gusts_max"`
+	ApparentTemperatureMax      float64 `json:"apparent_temperature_max"`
+	ApparentTemperatureMin      float64 `json:"apparent_temperature_min"`
 }
 
 type Beaufort int
