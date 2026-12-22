@@ -37,6 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       docker: ${{ steps.filter.outputs.docker }}
+      test_image: ${{ steps.filter.outputs.test_image }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -51,15 +52,21 @@ jobs:
               - "src/waqd/**"
               - "src/waqd_assets/**"
               - "src/waqd_website/Dockerfile"
+              - "src/waqd_website/Dockerfile.go"
               - "pyproject.toml"
               - "pdm.lock"
               - ".dockerignore"
+            test_image:
+              - "test/Dockerfile.python"
 
-  # Builds and pushes the pre-baked Python test image (test/Dockerfile.python)
-  # used by the test-python job. Trigger manually via workflow_dispatch after
-  # changing the Dockerfile; the image is stable and rarely needs rebuilding.
+  # Stage 1: Build and push the pre-baked Python test image when its
+  # Dockerfile changed (or on manual dispatch). Runs before the test jobs so
+  # test-python can rely on the image being current.
   build-test-image:
-    if: github.event_name == 'workflow_dispatch'
+    needs: changes
+    if: >-
+      needs.changes.outputs.test_image == 'true' ||
+      github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -80,7 +87,12 @@ jobs:
             -f test/Dockerfile.python \
             .
 
+  # Stage 2: Tests run in parallel once the test image is ready.
   test-node:
+    needs: build-test-image
+    # Proceed even when the image build was skipped (no Dockerfile change);
+    # only block when it actually failed.
+    if: always() && needs.build-test-image.result != 'failure'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -102,6 +114,8 @@ jobs:
         run: npm run test:unit
 
   test-python:
+    needs: build-test-image
+    if: always() && needs.build-test-image.result != 'failure'
     runs-on: ubuntu-latest
     # Pre-baked image with python 3.14 + xvfb + vlc + libvlc-dev + pdm
     # (test/Dockerfile.python) — avoids the slow apt-get install per run.
