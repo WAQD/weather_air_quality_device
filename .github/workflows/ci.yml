@@ -30,13 +30,10 @@ on:
   workflow_dispatch:
 
 jobs:
-  # Decide whether publishing the website image is meaningful for this change.
-  # Test jobs still run for test-only changes; only the image build/publish is
-  # skipped when none of its inputs changed.
+  # Only the pre-baked test image is conditional on changed files.
   changes:
     runs-on: ubuntu-latest
     outputs:
-      docker: ${{ steps.filter.outputs.docker }}
       test_image: ${{ steps.filter.outputs.test_image }}
     steps:
       - name: Checkout repository
@@ -47,15 +44,6 @@ jobs:
         uses: dorny/paths-filter@v3
         with:
           filters: |
-            docker:
-              - "src/waqd_website/**"
-              - "src/waqd/**"
-              - "src/waqd_assets/**"
-              - "src/waqd_website/Dockerfile"
-              - "src/waqd_website/Dockerfile.go"
-              - "pyproject.toml"
-              - "pdm.lock"
-              - ".dockerignore"
             test_image:
               - "test/Dockerfile.python"
 
@@ -201,14 +189,11 @@ jobs:
   #       run: PYTHONPATH=src pdm run pytest test/waqd_station/hardware -q --timeout=60
 
   build-website-image:
-    needs: [changes, test-node, test-python, test-installer]
-    # Tags and manual runs remain explicit build requests. On normal pushes
-    # and pull requests, publish only when image inputs changed.
+    needs: [test-node, test-python, test-installer]
+    # Build after every green test run, including test-only fixes.
+    # always() handles the optionally skipped test-image ancestor.
     if: >-
       always() &&
-      (needs.changes.outputs.docker == 'true' ||
-       startsWith(github.ref, 'refs/tags/') ||
-       github.event_name == 'workflow_dispatch') &&
       needs.test-node.result == 'success' &&
       needs.test-python.result == 'success' &&
       needs.test-installer.result == 'success'
@@ -267,6 +252,7 @@ jobs:
             .
 
       - name: Push Docker image
+        if: github.event_name != 'pull_request'
         run: |
           echo ${{ secrets.DOCKER_ACCESS_TOKEN }} | docker login -u goszpeti --password-stdin
           docker push goszpeti/waqd_website:latest
