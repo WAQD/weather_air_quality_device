@@ -29,6 +29,8 @@ type Manager struct {
 	lastKnownData map[string]json.RawMessage
 	// lastKnownSeen stores the last heartbeat for disconnected devices.
 	lastKnownSeen map[string]time.Time
+	// lastKnownHistory stores the last sensor history for disconnected devices.
+	lastKnownHistory map[string]json.RawMessage
 
 	deviceStore *database.DeviceStore
 	userStore   *database.UserStore
@@ -42,14 +44,15 @@ type Manager struct {
 func NewManager(deviceStore *database.DeviceStore, userStore *database.UserStore) *Manager {
 	ctx, cancel := context.WithCancel(context.Background())
 	manager := &Manager{
-		devices:         make(map[string]*Device),
-		userConnections: make(map[string][]*UserConnection),
-		lastKnownData:   make(map[string]json.RawMessage),
-		lastKnownSeen:   make(map[string]time.Time),
-		deviceStore:     deviceStore,
-		userStore:       userStore,
-		ctx:             ctx,
-		cancel:          cancel,
+		devices:          make(map[string]*Device),
+		userConnections:  make(map[string][]*UserConnection),
+		lastKnownData:    make(map[string]json.RawMessage),
+		lastKnownSeen:    make(map[string]time.Time),
+		lastKnownHistory: make(map[string]json.RawMessage),
+		deviceStore:      deviceStore,
+		userStore:        userStore,
+		ctx:              ctx,
+		cancel:           cancel,
 	}
 	manager.wg.Add(1)
 	go manager.periodicDBSync()
@@ -102,6 +105,9 @@ func (manager *Manager) Disconnect(deviceID string) {
 		if sensorData := device.GetSensorData(); sensorData != nil {
 			manager.lastKnownData[deviceID] = sensorData
 		}
+		if history := device.GetSensorHistory(); history != nil {
+			manager.lastKnownHistory[deviceID] = history
+		}
 		manager.lastKnownSeen[deviceID] = device.LastHeartbeat()
 	}
 	manager.mu.Unlock()
@@ -139,6 +145,17 @@ func (manager *Manager) GetLastKnownData(deviceID string) json.RawMessage {
 		return device.GetSensorData()
 	}
 	return manager.lastKnownData[deviceID]
+}
+
+// GetLastKnownHistory returns the last sensor history for a device
+// (connected or not).
+func (manager *Manager) GetLastKnownHistory(deviceID string) json.RawMessage {
+	manager.mu.RLock()
+	defer manager.mu.RUnlock()
+	if device, exists := manager.devices[deviceID]; exists {
+		return device.GetSensorHistory()
+	}
+	return manager.lastKnownHistory[deviceID]
 }
 
 // AddUserConnection registers a user watching a device.

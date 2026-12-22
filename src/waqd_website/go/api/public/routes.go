@@ -98,8 +98,11 @@ type widgetWeatherResponse struct {
 // newWidgetWeatherResponse builds the response with an empty (non-nil)
 // forecast list: the Android widget parses forecast_3_days as a JSON array,
 // and a nil slice would serialize to null and crash it.
+// WidgetStyle must be "forecast": the Android widget only renders the
+// forecast section when widget_style == "forecast".
 func newWidgetWeatherResponse() widgetWeatherResponse {
 	return widgetWeatherResponse{
+		WidgetStyle:   "forecast",
 		Forecast3Days: []widgetForecastDay{},
 	}
 }

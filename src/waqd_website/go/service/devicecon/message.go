@@ -39,6 +39,10 @@ type Message struct {
 	DeviceID  string          `json:"device_id,omitempty"`
 	// SensorType carries the requested sensor type for sensor_history_request.
 	SensorType string `json:"sensor_type,omitempty"`
+	// Hours carries the requested history window for sensor_history_request.
+	// The device reads message["hours"] directly, so it must be a top-level
+	// field — not nested inside "data".
+	Hours json.RawMessage `json:"hours,omitempty"`
 }
 
 // OwnerInfo describes a device owner sent to the device.

@@ -174,6 +174,14 @@ func (handler *Handler) userStreamWebSocket(c *echo.Context) error {
 		userConnection.Send(dataBytes)
 	}
 
+	// Send last known sensor history so the history modal has data even
+	// before the device responds to a fresh request.
+	if history := handler.manager.GetLastKnownHistory(deviceID); history != nil {
+		historyMessage := Message{Type: MessageSensorHistoryData, Data: history, Timestamp: util.NowTimestamp()}
+		historyBytes, _ := json.Marshal(historyMessage)
+		userConnection.Send(historyBytes)
+	}
+
 	// Periodically request fresh data from the device while a user is
 	// watching (mirrors the Python request_data_periodically task).
 	// The first request is sent immediately, then every 10 seconds.
@@ -244,6 +252,8 @@ func (handler *Handler) userStreamWebSocket(c *echo.Context) error {
 		case "request_sensor_history":
 			if device := handler.manager.GetDevice(deviceID); device != nil {
 				// Forward hours and sensor_type from the user request.
+				// The device reads message["hours"] and message["sensor_type"]
+				// as top-level fields, so they must not be nested in "data".
 				var fields map[string]json.RawMessage
 				json.Unmarshal(messageBytes, &fields)
 				historyRequest := Message{
@@ -251,13 +261,17 @@ func (handler *Handler) userStreamWebSocket(c *echo.Context) error {
 					Timestamp: util.NowTimestamp(),
 				}
 				if hours, ok := fields["hours"]; ok {
-					historyRequest.Data = hours
+					historyRequest.Hours = hours
 				}
 				if sensorType, ok := fields["sensor_type"]; ok {
 					historyRequest.SensorType = string(sensorType)
 				}
 				historyBytes, _ := json.Marshal(historyRequest)
 				device.Send(historyBytes)
+				log.Printf("devicecon: forwarded sensor_history_request to %s (hours: %s, sensor_type: %s)",
+					deviceID, string(historyRequest.Hours), historyRequest.SensorType)
+			} else {
+				log.Printf("devicecon: sensor_history_request for %s but device is not connected", deviceID)
 			}
 		}
 	}
