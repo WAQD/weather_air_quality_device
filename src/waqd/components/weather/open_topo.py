@@ -16,7 +16,7 @@ class OpenTopoData:
         super().__init__()
         self._altitude_info = {}
 
-    def Location(self, latitude: float, longitude: float) -> float:
+    def get_altitude(self, latitude: float, longitude: float) -> float:
         location_data = self._altitude_info.get("location")
         if (
             location_data
