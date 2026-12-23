@@ -1,46 +1,53 @@
 # syntax=docker/dockerfile:1
-# docker build --tag waqd_website:latest . -f src/waqd_website/Dockerfile
+# Dockerfile for the Go website backend.
+# docker build --tag waqd_website_go:latest . -f src/waqd_website/Dockerfile
+#
+# Multi-stage build: frontend and Go compiler/toolchain stay in build stages;
+# the final image contains only the static binary, the built frontend, and
+# the runtime locales.
+#
 # Stage 1: Build the Vue.js frontend
 FROM node:24-alpine AS frontend-builder
-ARG VCS_REF
-ENV VCS_REF=$VCS_REF
 WORKDIR /app
 COPY src/waqd_assets ./src/waqd_assets
-COPY src/waqd_website/ui/package*.json ./src/waqd_website/ui/
-RUN cd src/waqd_website/ui && npm ci
-COPY src/waqd_website/ui/ ./src/waqd_website/ui/
-RUN cd src/waqd_website/ui && npm run build
+COPY src/waqd_website/frontend/package*.json ./src/waqd_website/frontend/
+RUN cd src/waqd_website/frontend && npm ci
+COPY src/waqd_website/frontend/ ./src/waqd_website/frontend/
+# VCS_REF stamps the frontend version string (vite.config.ts); without it the
+# build falls back to "unknown" because the Docker context has no .git.
+ARG VCS_REF
+RUN cd src/waqd_website/frontend && npm run build
 
-# Stage 2: Build the Python server
-FROM python:3.14-alpine3.23 AS base
+# Stage 2: Build the Go server
+# CGO is required for the sqlite3 driver; the alpine base needs gcc/musl-dev.
+FROM golang:1.27-alpine AS go-builder
+RUN apk add --no-cache gcc musl-dev
+WORKDIR /build
+# Cache module downloads separately from source changes.
+COPY src/waqd_website/backend/go.mod src/waqd_website/backend/go.sum ./
+RUN go mod download
+COPY src/waqd_website/backend/ ./
+RUN CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /build/waqd-website .
 
-ENV DEBIAN_FRONTEND=noninteractive
-RUN adduser -D waqd
+# Stage 3: Production image
+# Hardened: non-root user, no package manager surface beyond the base,
+# CA certificates for outbound HTTPS (Open-Meteo, Nominatim, SMTP STARTTLS).
+# Runtime hardening (no-new-privileges, read-only rootfs, dropped caps)
+# belongs in the k8s securityContext.
+FROM alpine:latest
+RUN apk add --no-cache ca-certificates && \
+    adduser -D -H waqd
 USER waqd
 WORKDIR /home/waqd
 
-RUN python -m venv pdm-venv && \
-    . pdm-venv/bin/activate && \
-    pip install --upgrade pip && \
-    pip install pdm
+# Static binary
+COPY --from=go-builder --chown=waqd:waqd /build/waqd-website ./waqd-website
 
-COPY --chown=waqd:waqd pyproject.toml pdm.lock LICENSE README.md ./
-COPY --chown=waqd:waqd src/waqd_website/__init__.py src/waqd_website/__init__.py
+# Built frontend (served by the Go server as SPA + static assets)
+COPY --from=frontend-builder --chown=waqd:waqd /app/src/waqd_website/frontend/dist ./frontend/dist
 
-RUN . pdm-venv/bin/activate && \
-    pdm install --frozen-lockfile -G website && \
-    rm -rf ~/.cache
+# Runtime locales for widget weather string localization.
+COPY --chown=waqd:waqd src/waqd_assets/locales ./src/waqd_assets/locales
 
-COPY --chown=waqd:waqd src/waqd src/waqd
-# Backend Translation loads locales/*.json at runtime to localize the widget's
-# weather strings. The frontend already bundles these via npm, so only copy the
-# locales (not the rest of waqd_assets).
-COPY --chown=waqd:waqd src/waqd_assets/locales src/waqd_assets/locales
-# Exclude the frontend source folder from the final image
-COPY --exclude=ui --chown=waqd:waqd src/waqd_website src/waqd_website
-
-# Copy the built frontend from Stage 1
-COPY --from=frontend-builder --chown=waqd:waqd /app/src/waqd_website/ui/dist /home/waqd/src/waqd_website/ui/dist
-
-ENTRYPOINT ["/bin/sh", "-c", ". ./pdm-venv/bin/activate && uvicorn waqd_website.main:web_app --host 0.0.0.0 --port 8080"]
 EXPOSE 8080
+ENTRYPOINT ["/home/waqd/waqd-website", "-port", "8080"]

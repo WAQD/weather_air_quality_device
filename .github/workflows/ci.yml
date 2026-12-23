@@ -59,12 +59,12 @@ jobs:
         with:
           filters: |
             website_ui:
-              - "src/waqd_website/ui/**"
+              - "src/waqd_website/frontend/**"
               - ".github/workflows/ci.yml"
             website_image:
-              - "src/waqd_website/ui/**"
-              - "src/waqd_website/go/**"
-              - "src/waqd_website/Dockerfile.go"
+              - "src/waqd_website/frontend/**"
+              - "src/waqd_website/backend/**"
+              - "src/waqd_website/Dockerfile"
               - ".github/workflows/ci.yml"
             python_tests:
               - "src/waqd/**"
@@ -140,14 +140,14 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: src/waqd_website/ui/package-lock.json
+          cache-dependency-path: src/waqd_website/frontend/package-lock.json
 
       - name: Install dependencies
-        working-directory: src/waqd_website/ui
+        working-directory: src/waqd_website/frontend
         run: npm ci
 
       - name: Run unit tests
-        working-directory: src/waqd_website/ui
+        working-directory: src/waqd_website/frontend
         run: npm run test:unit
 
   test-python:
@@ -250,7 +250,7 @@ jobs:
 
   build-website-image:
     # Runs in parallel with the tests: the image build compiles the frontend
-    # and Go server itself (Dockerfile.go), so it validates its own sources.
+    # and Go server itself (Dockerfile), so it validates its own sources.
     # Assets are intentionally not an automatic trigger; use the manual input.
     needs: detect-changes
     if: >-
@@ -284,7 +284,7 @@ jobs:
       - name: Get package.json version
         id: package_version
         run: |
-          VERSION=$(node -p "require('./src/waqd_website/ui/package.json').version")
+          VERSION=$(node -p "require('./src/waqd_website/frontend/package.json').version")
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
       - name: Set up Docker Buildx
@@ -297,7 +297,7 @@ jobs:
         run: |
           VCS_REF=$(git rev-parse --short=6 HEAD)
           # Image tag tracks the frontend package version (single source of
-          # truth: ui/package.json), so image and UI version never diverge.
+          # truth: frontend/package.json), so image and UI version never diverge.
           IMAGE_TAG="v${{ steps.package_version.outputs.version }}-${VCS_REF}"
           echo "image_tag=${IMAGE_TAG}" >> $GITHUB_OUTPUT
           TAGS="-t goszpeti/waqd_website:latest -t goszpeti/waqd_website:${IMAGE_TAG}"
@@ -310,7 +310,7 @@ jobs:
             --build-arg VERSION=$(git describe --tags || echo "dev") \
             $TAGS \
             --load \
-            -f src/waqd_website/Dockerfile.go \
+            -f src/waqd_website/Dockerfile \
             .
 
       - name: Push Docker image

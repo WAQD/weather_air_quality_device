@@ -126,11 +126,11 @@ frontend:
 ## Android debug
 
 npm run build:only && npx cap sync android
-src/waqd_website/ui/capacitor.config.ts -> change url to machine!
+src/waqd_website/frontend/capacitor.config.ts -> change url to machine!
 
 ## Android release
 
-cd src/waqd_website/ui/android/app && npm run release:android
+cd src/waqd_website/frontend/android/app && npm run release:android
 
 ## Included 3rd-Party Assets
 

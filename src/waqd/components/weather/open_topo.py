@@ -1,4 +1,3 @@
-from waqd.base.network import Network
 from waqd.base.file_logger import Logger
 import urllib.request
 import json
