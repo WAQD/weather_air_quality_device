@@ -16,7 +16,7 @@
             "type": "shell",
             "args": [],
             "options": {
-                "cwd": "src/waqd_website/ui"
+                "cwd": "src/waqd_website/frontend"
             },
             "problemMatcher": [
                 "$tsc"

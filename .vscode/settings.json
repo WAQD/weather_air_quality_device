@@ -1,7 +1,7 @@
 {
     "i18n-ally.localesPaths": [
         "src/waqd_assets/locales",
-        "src/waqd_website/ui/src/i18n"
+        "src/waqd_website/frontend/src/i18n"
     ],
     "python-envs.pythonProjects": [
         {

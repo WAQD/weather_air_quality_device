@@ -191,9 +191,9 @@ func mount_routes(server *echo.Echo, db *sqlx.DB, weatherService *service.Weathe
 	if frontend_dist_dir == "" {
 		execPath, execErr := os.Executable()
 		if execErr != nil {
-			frontend_dist_dir = pathfs.Join(get_current_path(), "../ui/dist")
+			frontend_dist_dir = pathfs.Join(get_current_path(), "../frontend/dist")
 		} else {
-			frontend_dist_dir = pathfs.Join(pathfs.Dir(execPath), "ui/dist")
+			frontend_dist_dir = pathfs.Join(pathfs.Dir(execPath), "frontend/dist")
 		}
 	}
 

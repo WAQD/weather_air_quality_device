@@ -130,7 +130,7 @@
                 "request": "launch",
                 "name": "Debug Website in firefox",
                 "url": "http://localhost:5173",
-                "webRoot": "${workspaceFolder}/src/waqd_website/ui",
+                "webRoot": "${workspaceFolder}/src/waqd_website/frontend",
                 "pathMappings": [
                     {
                         "url": "webpack:///src/",
@@ -143,7 +143,7 @@
                 "request": "launch",
                 "type": "editor-browser",
                 "url": "http://localhost:5173",
-                "webRoot": "${workspaceFolder}/src/waqd_website/ui"
+                "webRoot": "${workspaceFolder}/src/waqd_website/frontend"
             },
             {
                 "name": "Python Raspberry Pi: Attach",
@@ -174,9 +174,12 @@
                 "name": "waqd-go-website",
                 "type": "go",
                 "request": "launch",
-                "program": "${workspaceFolder}/src/waqd_website/go",
+                "program": "${workspaceFolder}/src/waqd_website/backend",
                 "cwd": "${workspaceFolder}",
                 "console": "integratedTerminal",
+                "env": {
+                    "WAQD_FRONTEND_DIR": "${workspaceFolder}/src/waqd_website/frontend/dist"
+                }
             }
         ]
     }

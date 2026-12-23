@@ -48,7 +48,7 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: src/waqd_website/ui/package-lock.json
+          cache-dependency-path: src/waqd_website/frontend/package-lock.json
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
@@ -62,7 +62,7 @@ jobs:
 
       # ---------- Web build ----------
       - name: Install UI dependencies
-        working-directory: src/waqd_website/ui
+        working-directory: src/waqd_website/frontend
         run: npm ci
 
       # ---------- Versioning ----------
@@ -86,7 +86,7 @@ jobs:
           echo "version_code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       - name: Inject versionCode/versionName into app/build.gradle
-        working-directory: src/waqd_website/ui/android
+        working-directory: src/waqd_website/frontend/android
         run: |
           python3 - <<'PY'
           import os, re
@@ -112,7 +112,7 @@ jobs:
 
       # ---------- Signing material (only at build time, never committed) ----------
       - name: Decode keystore
-        working-directory: src/waqd_website/ui/android
+        working-directory: src/waqd_website/frontend/android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
@@ -125,7 +125,7 @@ jobs:
             -storepass "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >/dev/null
 
       - name: Write keystore.properties
-        working-directory: src/waqd_website/ui/android
+        working-directory: src/waqd_website/frontend/android
         run: |
           cat > keystore.properties <<EOF
           keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
@@ -142,13 +142,13 @@ jobs:
       # patches applied to app/build.gradle above are used by the
       # :app:assembleRelease task.
       - name: Assemble signed release APK
-        working-directory: src/waqd_website/ui
+        working-directory: src/waqd_website/frontend
         run: npm run release:android
 
       # ---------- Locate + verify + rename ----------
       - name: Find built APK
         id: find_apk
-        working-directory: src/waqd_website/ui/android
+        working-directory: src/waqd_website/frontend/android
         run: |
           APK=$(find app/build/outputs/apk/release -maxdepth 1 -name "*.apk" -print -quit)
           if [[ -z "${APK}" ]]; then
@@ -163,7 +163,7 @@ jobs:
           ls -la "${APK}" "waqd-app-release.apk"
 
       - name: Verify APK signature
-        working-directory: src/waqd_website/ui/android
+        working-directory: src/waqd_website/frontend/android
         run: |
           BUILD_TOOLS_VERSION=$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -1)
           "$ANDROID_HOME/build-tools/${BUILD_TOOLS_VERSION}/apksigner" \
@@ -199,6 +199,6 @@ jobs:
           name: ${{ steps.version.outputs.version_name }}
           generate_release_notes: true
           fail_on_unmatched_files: false
-          files: src/waqd_website/ui/android/${{ steps.find_apk.outputs.apk_path }}
+          files: src/waqd_website/frontend/android/${{ steps.find_apk.outputs.apk_path }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

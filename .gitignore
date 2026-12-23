@@ -36,3 +36,6 @@ config
 waqd.log
 src/waqd_website/waqd_website.log
 ./sensor_logs
+TODO
+sensor_logs
+.agents
