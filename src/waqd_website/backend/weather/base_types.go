@@ -36,16 +36,30 @@ func (l Location) Validate() error {
 	return nil
 }
 
+// Timestamp fields (TIMEZONE CONTRACT — read before changing serialization):
+//
+//   - DateTime, Sunrise, Sunset are NAIVE LOCATION-LOCAL wall-clock times at
+//     the weather location (Open-Meteo is fetched with timezone=auto). Go's
+//     time.Parse without a zone assigns UTC internally, so JSON marshaling
+//     emits them with a misleading "Z" suffix (e.g. "2026-12-25T15:56:00Z"
+//     actually means 15:56 local time AT THE WEATHER LOCATION, not UTC).
+//     Clients MUST ignore any trailing zone designator on these fields and
+//     display the wall-clock fields verbatim (see frontend src/utils/
+//     timeFormat.ts parseWeatherTime()). Do NOT convert them to the client
+//     timezone.
+//   - FetchTime is a genuine UTC instant (time.Now().UTC()) and serializes
+//     with a correct "Z" suffix; clients MAY convert it to their own
+//     timezone for display (e.g. "last updated").
 type Weather struct {
-	Main                     string    `json:"main"`      // condition name
-	Wid                      int       `json:"wid"`       // provider specific weather id
-	DateTime                 time.Time `json:"date_time"` // time of the point or day
-	FetchTime                time.Time `json:"fetch_time"`
+	Main                     string    `json:"main"`       // condition name
+	Wid                      int       `json:"wid"`        // provider specific weather id
+	DateTime                 time.Time `json:"date_time"`  // naive location-local wall clock of the point or day (see TIMEZONE CONTRACT above)
+	FetchTime                time.Time `json:"fetch_time"` // real UTC instant
 	Icon                     string    `json:"icon"`       // icon name
 	WindSpeed                float64   `json:"wind_speed"` // m/s
 	WindDeg                  float64   `json:"wind_deg"`
-	Sunrise                  time.Time `json:"sunrise"`
-	Sunset                   time.Time `json:"sunset"`
+	Sunrise                  time.Time `json:"sunrise"`                   // naive location-local wall clock (see TIMEZONE CONTRACT above)
+	Sunset                   time.Time `json:"sunset"`                    // naive location-local wall clock (see TIMEZONE CONTRACT above)
 	Pressure                 float64   `json:"pressure"`                  // hPa
 	PressureSeaLevel         float64   `json:"pressure_sea_level"`        // = 1013 # default, TODO deprecate (or the other?)
 	Humidity                 float64   `json:"humidity"`                  // percent

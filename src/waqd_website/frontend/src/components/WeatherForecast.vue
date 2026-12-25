@@ -7,7 +7,7 @@
       <div v-if="forecastData && forecastData.length > 0" class="mb-2 sm:mb-6">
         <h3 class="font-semibold text-sm sm:text-base mb-1.5 sm:mb-4">{{
           t('weekly_weather_forecast')
-          }}</h3>
+        }}</h3>
         <div ref="forecastScroller" class="overflow-x-auto w-full max-w-full -mx-2 px-2">
           <div class="flex gap-1.5 sm:gap-3 lg:gap-4 pt-1 pb-2 min-w-max">
             <button v-for="(day, index) in displayedForecastData" :key="index" type="button"
@@ -39,8 +39,9 @@
                   <span class="font-bold text-sm sm:text-base">{{ day.temp_min.toFixed(0) }}° / {{
                     day.temp_max.toFixed(0) }}°<span
                       v-if="day.apparent_temperature_max !== undefined"
-                      class="font-normal opacity-70"> ({{ day.apparent_temperature_min.toFixed(0) }}° / {{
-                      day.apparent_temperature_max.toFixed(0) }}°)</span></span>
+                      class="font-normal opacity-70"> ({{ day.apparent_temperature_min.toFixed(0)
+                      }}° / {{
+                        day.apparent_temperature_max.toFixed(0) }}°)</span></span>
                 </div>
 
                 <!-- Night temperature -->
@@ -115,7 +116,7 @@
             :alt="selectedDay.main" class="h-10 w-10 sm:h-14 sm:w-14 weather-icon" />
           <div class="min-w-0">
             <p class="font-bold text-sm sm:text-base">{{ formatForecastDate(selectedDay.date_time)
-              }}</p>
+            }}</p>
             <p class="text-xs sm:text-sm opacity-70">{{ translateWeatherCondition(selectedDay) }}
             </p>
           </div>
@@ -251,6 +252,7 @@
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useTranslation } from '../composables/useTranslation'
 import type { ForecastData, HourlyWeatherData } from '../composables/useWeather'
+import { formatWeatherTime, parseWeatherTime } from '../utils/timeFormat'
 import Highcharts from 'highcharts'
 
 const { t, locale } = useTranslation()
@@ -359,12 +361,12 @@ const mergedHourlyData = computed(() => {
 
   // Sort by date_time chronologically
   return allHours.sort((a, b) => {
-    return new Date(a.date_time).getTime() - new Date(b.date_time).getTime()
+    return parseWeatherTime(a.date_time).getTime() - parseWeatherTime(b.date_time).getTime()
   })
 })
 
 function formatForecastDate(dateString: string): string {
-  const date = new Date(dateString)
+  const date = parseWeatherTime(dateString)
   const today = new Date()
   const tomorrow = new Date(today)
   tomorrow.setDate(tomorrow.getDate() + 1)
@@ -394,63 +396,25 @@ function formatForecastDate(dateString: string): string {
   return t(weekdayKey)
 }
 
+// All forecast timestamps are naive location-local wall-clock strings; keep
+// their wall clock intact instead of letting JS reinterpret them in the
+// client's timezone.
 function formatHourlyTime(dateString: string): string {
-  const parseTimeString = (timeStr: string): Date => {
-    const parsedDateTime = new Date(timeStr)
-    if (!Number.isNaN(parsedDateTime.getTime())) {
-      return parsedDateTime
-    }
-
-    const parts = timeStr.split(':').map(Number)
-    const hours = parts[0] || 0
-    const minutes = parts[1] || 0
-    const seconds = parts[2] || 0
-    const date = new Date()
-    date.setHours(hours, minutes, seconds, 0)
-    return date
-  }
-
-  const date = parseTimeString(dateString)
-  return date.toLocaleTimeString(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false
-  })
+  return formatWeatherTime(dateString)
 }
 
 function getHourFromDateString(dateString: string): number {
-  const parseTimeString = (timeStr: string): Date => {
-    const parsedDateTime = new Date(timeStr)
-    if (!Number.isNaN(parsedDateTime.getTime())) {
-      return parsedDateTime
-    }
-
-    const parts = timeStr.split(':').map(Number)
-    const hours = parts[0] || 0
-    const minutes = parts[1] || 0
-    const seconds = parts[2] || 0
-    const date = new Date()
-    date.setHours(hours, minutes, seconds, 0)
-    return date
-  }
-
-  return parseTimeString(dateString).getHours()
+  return parseWeatherTime(dateString).getHours()
 }
 
 function parseDateTime(dateString: string): Date | null {
-  const parsed = new Date(dateString)
-  if (!Number.isNaN(parsed.getTime())) {
-    return parsed
-  }
-
-  const parts = dateString.split(':').map(Number)
-  if (parts.length < 2 || parts.some((part) => Number.isNaN(part))) {
+  const value = (dateString ?? '').trim()
+  if (!value) {
     return null
   }
 
-  const date = new Date()
-  date.setHours(parts[0] || 0, parts[1] || 0, parts[2] || 0, 0)
-  return date
+  const parsed = parseWeatherTime(value)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
 }
 
 // Sunrise/sunset can be serialized with the date on which the forecast was
@@ -522,15 +486,7 @@ function formatWind(speed: number | undefined, deg: number | undefined): string 
 const selectedDay = computed(() => displayedForecastData.value[selectedDayIndex.value])
 
 function formatDayTime(timeStr: string): string {
-  const parsed = new Date(timeStr)
-  if (!Number.isNaN(parsed.getTime())) {
-    return parsed.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', hour12: false })
-  }
-
-  const parts = (timeStr || '').split(':').map(Number)
-  const date = new Date()
-  date.setHours(parts[0] || 0, parts[1] || 0, parts[2] || 0, 0)
-  return date.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', hour12: false })
+  return formatWeatherTime(timeStr, locale.value)
 }
 
 // --- Hourly temperature/precipitation chart ---
@@ -554,8 +510,8 @@ function renderHourlyChart(): void {
   const axisLabelColor = contentColor ? `color-mix(in srgb, ${contentColor} 75%, transparent)` : 'currentColor'
   const gridColor = contentColor ? `color-mix(in srgb, ${contentColor} 15%, transparent)` : 'rgba(128, 128, 128, 0.15)'
 
-  const tempData = hours.map(h => [new Date(h.date_time).getTime(), h.temp] as [number, number])
-  const precipData = hours.map(h => [new Date(h.date_time).getTime(), h.precipitation ?? 0] as [number, number])
+  const tempData = hours.map(h => [parseWeatherTime(h.date_time).getTime(), h.temp] as [number, number])
+  const precipData = hours.map(h => [parseWeatherTime(h.date_time).getTime(), h.precipitation ?? 0] as [number, number])
 
   // Soft temperature window: data range ± 2 °C so small changes stay visible
   const temps = hours.map(h => h.temp)

@@ -157,6 +157,7 @@ import { useTranslation } from '../composables/useTranslation'
 import { useWeather } from '../composables/useWeather'
 import { useWebsiteWeather, type WeatherLocationPayload } from '../composables/useWebsiteWeather'
 import { formatLocationLabel } from '../utils/weather'
+import { formatWeatherTime, parseWeatherTime } from '../utils/timeFormat'
 import WeatherMetric from './WeatherMetric.vue'
 
 const WEATHER_VIEW_KEY = 'website-weather-view'
@@ -252,6 +253,8 @@ const currentWeatherUpdatedAt = computed(() => {
     return '—'
   }
 
+  // fetch_time is a real UTC instant (Go marshals time.Now().UTC() with a Z
+  // suffix), so converting to the client locale/timezone is correct here.
   return new Date(currentWeather.value.fetch_time).toLocaleString(locale.value)
 })
 
@@ -352,15 +355,9 @@ function translateWeatherCondition(weather: { wid?: number, main?: string }): st
   return ''
 }
 
+// Sunrise/sunset arrive as naive location-local wall-clock strings; display
+// them as-is instead of shifting them into the client's timezone.
 function formatTimeString(timeStr: string): string {
-  const parsed = new Date(timeStr)
-  if (!Number.isNaN(parsed.getTime())) {
-    return parsed.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', hour12: false })
-  }
-
-  const parts = (timeStr || '').split(':').map(Number)
-  const date = new Date()
-  date.setHours(parts[0] || 0, parts[1] || 0, parts[2] || 0, 0)
-  return date.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', hour12: false })
+  return formatWeatherTime(timeStr, locale.value)
 }
 </script>

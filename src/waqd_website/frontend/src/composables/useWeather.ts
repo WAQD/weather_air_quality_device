@@ -1,4 +1,5 @@
 import { ref, computed } from 'vue'
+import { parseWeatherTime } from '../utils/timeFormat'
 
 export interface WeatherData {
   main: string
@@ -176,26 +177,17 @@ export function useWeather() {
   const isDay = (weather: WeatherData): boolean => {
     const now = new Date()
 
-    // Accept time-only strings and full ISO date/time values.
-    const parseTimeString = (timeStr: string): Date => {
-      const parsedDateTime = new Date(timeStr)
-      if (!Number.isNaN(parsedDateTime.getTime())) {
-        return parsedDateTime
-      }
+    // Sunrise/sunset are naive location-local wall-clock strings; compare on
+    // wall-clock fields rather than absolute instants so the result does not
+    // depend on the client's timezone.
+    const sunrise = parseWeatherTime(weather.sunrise)
+    const sunset = parseWeatherTime(weather.sunset)
 
-      const parts = timeStr.split(':').map(Number)
-      const hours = parts[0] || 0
-      const minutes = parts[1] || 0
-      const seconds = parts[2] || 0
-      const date = new Date()
-      date.setHours(hours, minutes, seconds, 0)
-      return date
-    }
+    const nowMinutes = now.getHours() * 60 + now.getMinutes()
+    const sunriseMinutes = sunrise.getHours() * 60 + sunrise.getMinutes()
+    const sunsetMinutes = sunset.getHours() * 60 + sunset.getMinutes()
 
-    const sunrise = parseTimeString(weather.sunrise)
-    const sunset = parseTimeString(weather.sunset)
-
-    return now >= sunrise && now <= sunset
+    return nowMinutes >= sunriseMinutes && nowMinutes <= sunsetMinutes
   }
 
   return {

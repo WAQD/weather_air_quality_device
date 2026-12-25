@@ -32,6 +32,13 @@ func NewOpenMeteo(longitude, latitude float64, model string) *OpenMeteo {
 // timezone=auto returns naive local wall-clock times, but the format
 // varies by block: daily times are date-only ("2026-12-22"), current and
 // hourly times include a time component ("2026-12-22T21:30").
+//
+// NOTE: time.Parse without a zone assigns UTC, so the returned time carries
+// a UTC location even though its wall-clock fields are location-local. This
+// is intentional: the wall clock must survive into the JSON payload for the
+// frontend to display as-is (see the TIMEZONE CONTRACT on Weather in
+// base_types.go). Do not "fix" this by attaching the real zone here without
+// also updating the frontend contract.
 func parseISOTime(s string) (time.Time, error) {
 	for _, layout := range []string{
 		"2006-01-02T15:04",
