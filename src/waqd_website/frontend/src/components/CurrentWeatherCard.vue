@@ -105,7 +105,8 @@
             :value="`${(currentWeather.wind_speed * 3.6).toFixed(1)} km/h`"
             :icon-url="windDegIconUrl" :rotate="((currentWeather.wind_deg ?? 0) + 180) % 360" />
           <WeatherMetric icon-class="text-secondary" :label="t('pressure')"
-            :value="`${currentWeather.pressure.toFixed(0)} hPa`" :icon-url="pressureIconUrl" />
+            :value="`${currentWeather.pressure_sea_level?.toFixed(0)} hPa`"
+            :icon-url="pressureIconUrl" />
           <WeatherMetric icon-class="text-warning" :label="t('sunrise')"
             :value="formatTimeString(currentWeather.sunrise)" :icon-url="sunriseIconUrl" />
           <WeatherMetric icon-class="text-orange-400" :label="t('sunset')"
