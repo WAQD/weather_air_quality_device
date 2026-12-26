@@ -2,6 +2,7 @@ package weather
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -368,4 +369,119 @@ func TestLocationLocalNow(t *testing.T) {
 	if diff < -time.Second || diff > time.Second {
 		t.Errorf("locationLocalNow(3600) off by %v", diff)
 	}
+}
+
+// TestParseHourlyForecastDayBucketing verifies that hourly entries are
+// bucketed by location-local calendar day (00:00–23:00 wall clock), not by
+// 24h deltas from "now" (which would produce lists like 10:00 → 9:00).
+func TestParseHourlyForecastDayBucketing(t *testing.T) {
+	// Build a response with 72 hourly entries covering three full local days
+	// starting tomorrow at 00:00 (so they are in the future relative to any
+	// real "now"), with utc_offset_seconds=3600 (GMT+1).
+	tomorrow := time.Now().UTC().AddDate(0, 0, 1)
+	var times []string
+	for h := range 72 {
+		days := h / 24
+		hours := h % 24
+		day := tomorrow.AddDate(0, 0, days)
+		times = append(times, fmt.Sprintf("%sT%02d:00", day.Format("2006-01-02"), hours))
+	}
+	timeJSON, _ := json.Marshal(times)
+
+	body := fmt.Sprintf(`{
+		"elevation": 38.0,
+		"utc_offset_seconds": 3600,
+		"current": {"time": "2024-06-15T12:00", "temperature_2m": 20},
+		"daily": {
+			"time": [%q, %q],
+			"weathercode": [1, 2],
+			"temperature_2m_max": [25, 24],
+			"temperature_2m_min": [15, 14],
+			"sunrise": [%q, %q],
+			"sunset": [%q, %q],
+			"precipitation_sum": [0, 0],
+			"precipitation_probability_max": [0, 0],
+			"windspeed_10m_max": [5, 5],
+			"winddirection_10m_dominant": [200, 200],
+			"uv_index_max": [7, 7],
+			"wind_gusts_10m_max": [12, 12],
+			"apparent_temperature_max": [26, 25],
+			"apparent_temperature_min": [14, 13]
+		},
+		"hourly": {
+			"time": %s,
+			"weathercode": %s,
+			"temperature_2m": %s,
+			"relativehumidity_2m": %s,
+			"precipitation": %s,
+			"precipitation_probability": %s,
+			"cloudcover": %s,
+			"pressure_msl": %s,
+			"surface_pressure": %s,
+			"windspeed_10m": %s,
+			"winddirection_10m": %s,
+			"is_day": %s,
+			"uv_index": %s,
+			"wind_gusts_10m": %s,
+			"apparent_temperature": %s
+		}
+	}`,
+		tomorrow.Format("2006-01-02"), tomorrow.AddDate(0, 0, 1).Format("2006-01-02"),
+		tomorrow.Format("2006-01-02")+"T05:30", tomorrow.AddDate(0, 0, 1).Format("2006-01-02")+"T05:31",
+		tomorrow.Format("2006-01-02")+"T21:15", tomorrow.AddDate(0, 0, 1).Format("2006-01-02")+"T21:14",
+		timeJSON,
+		zerosJSON(72), zerosJSON(72), zerosJSON(72), zerosJSON(72), zerosJSON(72),
+		zerosJSON(72), zerosJSON(72), zerosJSON(72), zerosJSON(72), zerosJSON(72),
+		zerosJSON(72), zerosJSON(72), zerosJSON(72), zerosJSON(72))
+
+	om, _ := newTestServer(t, body)
+
+	resp := &forecastResponse{}
+	if err := json.Unmarshal([]byte(body), resp); err != nil {
+		t.Fatalf("failed to unmarshal test JSON: %v", err)
+	}
+
+	// Day 0 (today) starts in the past, so its list is truncated at "now";
+	// day 1 (tomorrow) must contain exactly the 24 entries 00:00–23:00 local,
+	// regardless of the current hour of day.
+	hourly, err := om.parseHourlyForecast(resp, 1)
+	if err != nil {
+		t.Fatalf("parseHourlyForecast failed: %v", err)
+	}
+
+	if len(hourly) != 24 {
+		t.Fatalf("expected 24 entries for day 1, got %d", len(hourly))
+	}
+	tomorrowLocal := time.Now().UTC().AddDate(0, 0, 1)
+	for i, w := range hourly {
+		if w.DateTime.Hour() != i {
+			t.Errorf("entry %d: expected hour %02d, got %02d", i, i, w.DateTime.Hour())
+		}
+		if w.DateTime.Day() != tomorrowLocal.Day() {
+			t.Errorf("entry %d: expected day %d, got %d", i, tomorrowLocal.Day(), w.DateTime.Day())
+		}
+	}
+
+	// Sunrise/sunset must be attached from the matching daily entry.
+	if hourly[0].Sunrise.Hour() != 5 || hourly[0].Sunset.Hour() != 21 {
+		t.Errorf("expected sunrise 05:30 / sunset 21:15 attached, got %v / %v",
+			hourly[0].Sunrise.Format("15:04"), hourly[0].Sunset.Format("15:04"))
+	}
+}
+
+// zerosJSON returns a JSON array of n zeros.
+func zerosJSON(n int) string {
+	if n == 0 {
+		return "[]"
+	}
+	b := make([]byte, 0, n*2)
+	b = append(b, '[')
+	for i := range n {
+		if i > 0 {
+			b = append(b, ',')
+		}
+		b = append(b, '0')
+	}
+	b = append(b, ']')
+	return string(b)
 }

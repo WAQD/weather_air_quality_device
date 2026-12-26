@@ -264,15 +264,26 @@ func (o *OpenMeteo) parseHourlyForecast(resp *forecastResponse, day int) ([]Weat
 
 	localNow := locationLocalNow(resp.UtcOffsetSeconds)
 
+	// Bucket hourly entries by their location-local calendar day (wall clock),
+	// NOT by 24h deltas from "now": a delta-based bucketing shifts the day
+	// boundary to the current hour of day, producing lists like 10:00 → 9:00
+	// instead of 00:00 → 23:00. All timestamps here are naive wall clock
+	// (see parseISOTime), so plain date comparison is correct.
+	//
+	// Build the day boundary explicitly from localNow's wall-clock date
+	// (Truncate(24h) works on the UTC epoch and would shift the date for
+	// half-hour zones like +05:30).
+	y, m, d := localNow.Date()
+	targetDay := time.Date(y, m, d, 0, 0, 0, 0, time.UTC).AddDate(0, 0, day)
+
 	// Get sunrise/sunset for the target day from daily data
 	var sunrise, sunset time.Time
-	targetDay := localNow.AddDate(0, 0, day)
 	for i := range resp.Daily.Time {
 		dailyTime, err := parseISOTime(resp.Daily.Time[i])
 		if err != nil {
 			continue
 		}
-		if dailyTime.YearDay() == targetDay.YearDay() {
+		if dailyTime.Equal(targetDay) {
 			sunrise, _ = parseISOTime(resp.Daily.Sunrise[i])
 			sunset, _ = parseISOTime(resp.Daily.Sunset[i])
 			break
@@ -289,8 +300,9 @@ func (o *OpenMeteo) parseHourlyForecast(resp *forecastResponse, day int) ([]Weat
 			continue
 		}
 
-		dayDelta := int(entryTime.Sub(localNow).Hours() / 24)
-		if dayDelta != day {
+		ey, em, ed := entryTime.Date()
+		entryDay := time.Date(ey, em, ed, 0, 0, 0, 0, time.UTC)
+		if !entryDay.Equal(targetDay) {
 			continue
 		}
 
